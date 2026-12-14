@@ -45,3 +45,22 @@ Not verified: a true disagreement between the two models has not occurred live; 
 Notes: sample readings stored as fallback were captured from real gateway calls and are used only when a live call is not possible. The live test left one test temperature reading dated about 400 days ago; a demo reset removes it. `netlify dev` turns a function's 403 into a 404 (local only). Structured output is used instead of forced tool use, which these Claude models reject.
 
 Credits: 2 production deploys (30) plus a few AI calls.
+
+## Phase 3: rules engine, queue and desk (14 Dec 2026) — PASSED
+- Built: `src/engine` (Fisher, Jaccard, three rules, cannot-separate, next test, SQL-backed run in one transaction), case opening and rerun on every confirmation, morning queue, differential desk, AI summary.
+- Verified: unit tests for every rule boundary and the statistics; golden cases A, B, C on local and live; engine files never name patient, follow-up or handover tables (test).
+- Changed during the phase: the first live summaries contradicted the engine (claimed problems for explanations it had weakened). The model now only rewords the engine's findings, with names and numbers locked in placeholders. Rechecked live: all three match.
+
+## Phase 4: recall, batch passport, public check — PASSED
+- Built: close-the-loop tab, printable report, batch passport, public check with single-reader pack photo, alerts loader, migration 000006 (reset keeps real alerts).
+- Verified: close refused without acknowledgements and succeeds once everything is documented (end-to-end test, live); recall needs a batch and cannot be sent twice; public check returns on-alert, not-listed and details-wrong; "safe" appears in src only in the disclaimer and the banned-word list and its test. Loader tried on a scratch entry inside a rolled-back transaction.
+- Not verified: the printed report's paper layout; a real phone camera capture.
+
+## Phase 5: follow-up and handover — PASSED
+- Built: my tasks with fixed outcomes, sign off, accept, reassign, history.
+- Verified: end-to-end test (live); UI sign off and incoming list in the browser.
+- Not verified: reassign from the UI (the API path is the same function as accept).
+
+## Phase 6: tour, about, reset, README
+- Built: 10-step tour, About and limits, two-press reset, README.
+- Verified: all 37 tests on the live site; all 10 tour steps in a browser (local); 375 px width has no sideways page scroll on the screens checked; no console errors on live screens checked; PageSpeed accessibility 100 on the queue.
