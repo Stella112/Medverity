@@ -1,0 +1,82 @@
+# Medverity
+
+A medicine safety investigation desk. Live: https://medverity-desk.netlify.app (no sign-up, works on a phone).
+
+**All data in this demo is synthetic.** The facilities, people, products, batches, lab results, temperature logs, patient codes and alerts are invented. Nothing here describes a real medicine, hospital or person.
+
+## The problem
+
+When patients stop responding to a medicine, there are at least three very different explanations: the organism has become resistant, the batch is of poor quality, or the stock was stored badly. The evidence for each sits in different places (a lab book, a medicine pack, a temperature chart), often on paper. Then, even when a cause is suspected, the follow-through is where things get lost: who was told, which patients were reviewed, and what was handed over at the end of a shift.
+
+## What it does
+
+1. **Evidence intake.** Photograph a lab book page, a pack or a temperature chart, or upload a logger CSV. Two AI models from different vendors read each image. A person checks every field and confirms. Nothing counts before that.
+2. **Differential desk.** Fixed rules weigh resistance, poor quality and storage side by side, show the evidence for, against and missing, and name the next best test.
+3. **Close the loop.** Recalls, facility acknowledgements, patient review tasks and shift handovers. The database refuses to close a case while anything is outstanding.
+4. **Public batch check.** Anyone can check a batch against the alerts held, with no account.
+
+"Take the 60-second tour" on the first screen walks through all of it.
+
+## How Netlify is used
+
+| Primitive | What it does here |
+|---|---|
+| **AI Gateway** | All model calls, with no provider keys of our own. Reader A is `claude-sonnet-5-5` and reader B is `gemini-3.8-flash`, so each image is read by two vendors and disagreements are shown to the person. `claude-haiku-4-5` matches written names to fixed lists and drafts the case summary. Model names are rows in the `settings` table. |
+| **Netlify Database** (Postgres) | Holds all data and thresholds, and enforces the rules that must not be bypassed: the audit log and handovers are add-only, evidence can be confirmed once and never edited, a case status changes only through one function, a case cannot close with open items, a recall cannot be marked done without every acknowledgement, and patient rows have no column for a name. Sending a recall creates the follow-up tasks by trigger. |
+| **Functions** | The API: intake, cases and queue, batches and public check, follow-up and handover, settings and reset. |
+| **Hosting and deploys** | The React app, with migrations applied on deploy. |
+
+## The rules
+
+No AI is involved in deciding the state of an explanation. All numbers below are rows in `settings`.
+
+| Explanation | Supported | Weakened | Open |
+|---|---|---|---|
+| Resistance | Non-susceptible share up by 15 points or more over the 12-week baseline, and one-sided Fisher exact p below 0.05 | Share no more than 5 points above baseline | Fewer than 30 results in the window or baseline (no percentage shown), or anything in between |
+| Poor quality | 60% or more of failures with a known batch are on one batch at 2 or more facilities, or a batch is on an alert, or its pack details are inconsistent | 5 or more known, 3 or more batches, and no batch above 30% | Otherwise |
+| Storage | Hours above the limit exceed the product's heat budget, or a freeze-sensitive product reached 0 °C | Every log covers 90% or more of the period with no excursion | Coverage below 50%, no known heat budget, or anything in between |
+
+Two supported explanations at the same sites (Jaccard overlap 0.8 or more) become **cannot separate**, and the next test is chosen to tell them apart. The next test comes from a fixed lookup.
+
+A case opens on 3 or more treatment failure reports for a product across 2 or more facilities, or 4 at one facility, or a freezing excursion for a freeze-sensitive product.
+
+## Safety rules
+
+- No verdicts: the app never states that a medicine is bad, was the reason for harm, or is all right to use.
+- The public check's "not found" answer is always: "Not on any alert we hold. This does not mean the medicine is safe."
+- AI never decides. It reads, matches and drafts; a person confirms; rules decide.
+- Drafted summaries only reword the engine's findings. Numbers and batch names are placeholders filled by code, and sentences with unknown evidence ids, stray digits or banned words are dropped.
+- No real patient data. Patients are codes, and there is no free-text patient field.
+- No treatment advice and no vaccine reaction claims.
+- Text in images and files is treated as data, never as instructions.
+
+## Real regulator alerts
+
+The demo ships with one synthetic alert. To add real ones, put them in `data/regulator_alerts.json` as `{product_name, batch_number, finding, publish_date, source_url}` with an `https` source, run `node scripts/load-alerts.mjs`, check the generated migration and deploy.
+
+## Run locally
+
+Needs Node 22+, the Netlify CLI, and `netlify login` plus `netlify link`.
+
+```bash
+npm install
+netlify dev
+netlify database migrations apply   # in a second terminal
+```
+
+Open http://localhost:8888. On the free plan, Netlify does not allow AI Gateway calls from local development, so model features work only on a deployed site; locally the sample images fall back to stored results that are labelled as pre-extracted. Make sure no `ANTHROPIC_API_KEY` of your own is set in that terminal.
+
+```bash
+npm test                                          # unit tests
+APP_URL=http://localhost:8888 npm test -- --no-file-parallelism   # plus end to end (resets demo data)
+```
+
+Optional environment variable: `ADMIN_PASSCODE` lets an investigator edit thresholds. Without it they are read-only.
+
+## Known limits
+
+- A demo, not a medical device. The rules are screening rules that have not been clinically validated.
+- Demo roles have no sign-in: anyone can act as anyone, and everyone shares one database. "Reset demo data" restores it.
+- AI calls are capped at 20 per visitor and 100 in total per day. Model matching of names and reading of new images stops at the cap.
+- The two readers agreed on every readable field of the samples, so a real disagreement has only been exercised in tests.
+- One upload is limited to 4 MB after downscaling.

@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { compare, flatten } from '../../src/ai/agreement.ts';
-import { RateLimited, readImage, type ImageMime } from '../../src/ai/readers.ts';
 import { IMAGE_KINDS, SCHEMAS, type ImageKind, type LabBookReading, type PackReading } from '../../src/ai/schemas.ts';
 import { parseLoggerCsv } from '../../src/engine/csv.ts';
-import { LIMIT_MESSAGE, reserveCall, visitorOf } from '../lib/ai.ts';
+import { LIMIT_MESSAGE, visitorOf } from '../lib/ai.ts';
 import { confirmEvidence, confirmSchema } from '../lib/confirm.ts';
 import { afterEvidence, afterStorageEvidence, rerunOpenCases } from '../lib/engine.ts';
 import { db, handle, HttpError, json, requireRole, type Role } from '../lib/http.ts';
 import { lookupFrom, matchNames, type NameType } from '../lib/names.ts';
-import { getSettings, type Settings } from '../lib/settings.ts';
+import { readWith, type Reader } from '../lib/read.ts';
+import { getSettings } from '../lib/settings.ts';
 
 export const ROLE_FOR: Record<ImageKind | 'logger_csv', Role> = {
   lab_book_photo: 'lab',
@@ -24,40 +24,6 @@ const readSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(IMAGE_KINDS), mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(100), hash: z.string().length(64) }),
   z.object({ kind: z.literal('logger_csv'), text: z.string().min(1).max(500_000) }),
 ]);
-
-interface Reader {
-  model: string;
-  data: unknown;
-  error: string | null;
-  source: 'live' | 'cache' | 'preextracted' | 'code parser' | 'none';
-}
-
-async function readWith(model: string, kind: ImageKind, hash: string, data: string, mime: ImageMime, settings: Settings, visitor: string): Promise<Reader> {
-  const { pool } = db();
-  const { rows } = await pool.query('select output, preextracted from ai_cache where image_hash = $1 and kind = $2 and model = $3', [hash, kind, model]);
-  const stored = rows[0] as { output: unknown; preextracted: boolean } | undefined;
-  if (stored && !stored.preextracted) {
-    console.log(`ai_cache hit: ${kind} ${model} ${hash.slice(0, 12)} - no gateway call`);
-    return { model, data: stored.output, error: null, source: 'cache' };
-  }
-  const fallback = (message: string): Reader =>
-    stored ? { model, data: stored.output, error: null, source: 'preextracted' } : { model, data: null, error: message, source: 'none' };
-
-  if (!(await reserveCall(visitor, settings))) return fallback(LIMIT_MESSAGE);
-  try {
-    console.log(`gateway call: ${kind} ${model} ${hash.slice(0, 12)}`);
-    const output = await readImage<unknown>(kind, model, data, mime, settings.ai_max_tokens);
-    await pool.query(
-      `insert into ai_cache (image_hash, kind, model, output) values ($1, $2, $3, $4)
-       on conflict (image_hash, kind, model) do update set output = excluded.output, preextracted = false`,
-      [hash, kind, model, JSON.stringify(output)],
-    );
-    return { model, data: output, error: null, source: 'live' };
-  } catch (error) {
-    console.error('reader failed', model, error);
-    return fallback(error instanceof RateLimited ? LIMIT_MESSAGE : 'This reader failed. Fill the fields from the image.');
-  }
-}
 
 async function read(req: Request): Promise<Response> {
   const body = readSchema.parse(await req.json());

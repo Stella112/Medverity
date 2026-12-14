@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import CloseLoop from '../components/CloseLoop.tsx';
 import Report from '../components/Report.tsx';
 import StateChip, { HYPOTHESIS } from '../components/StateChip.tsx';
@@ -196,6 +196,14 @@ export default function Case() {
                     </div>
                     <p className="text-sm">{h.reason}</p>
                     <Metrics h={h} />
+                    {h.hypothesis === 'quality' &&
+                      data.batches
+                        .filter((b) => b.batch_number === h.metrics.top_batch)
+                        .map((b) => (
+                          <Link key={b.id} className="block text-sm text-teal-800 underline" to={`/batch/${b.id}`}>
+                            Open the passport for {b.batch_number}
+                          </Link>
+                        ))}
                     <Lines heading="Evidence for" lines={h.metrics.lines.for} />
                     <Lines heading="Against" lines={h.metrics.lines.against} />
                     <Lines heading="Missing" lines={h.metrics.lines.missing} />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { LabBookReading, PackReading, TempChartReading } from '../ai/schemas.ts';
 import Field, { type Choice } from '../components/Field.tsx';
 import { ErrorState, Loading, Page, SyntheticTag } from '../components/ui.tsx';
@@ -95,7 +95,9 @@ function initialForm(result: ReadResponse): Form {
 export default function Intake() {
   const identity = loadIdentity();
   const refs = useFetch<Refs>('/api/intake/refs');
-  const [kind, setKind] = useState<Kind>('lab_book_photo');
+  // The kind lives in the address so that switching role keeps it.
+  const [params, setParams] = useSearchParams();
+  const kind: Kind = KINDS.find((k) => k.id === params.get('kind'))?.id ?? 'lab_book_photo';
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<ReadResponse>();
@@ -192,7 +194,7 @@ export default function Intake() {
             type="button"
             aria-pressed={kind === k.id}
             onClick={() => {
-              setKind(k.id);
+              setParams({ kind: k.id }, { replace: true });
               reset();
             }}
             className={`rounded-md border px-3 py-1.5 text-sm font-medium ${kind === k.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300'}`}
