@@ -13,7 +13,7 @@ import {
   type Thresholds,
 } from './rules.ts';
 import { fisherOneSided, jaccard } from './stats.ts';
-import { checkSentences } from './summary.ts';
+import { checkSentences, templatise } from './summary.ts';
 
 const t: Thresholds = {
   min_results: 30,
@@ -170,6 +170,14 @@ describe('drafted text checks', () => {
   it('drops unknown or missing evidence', () => {
     expect(run('A plain sentence.', ['nope'])).toEqual([]);
     expect(run('A plain sentence.', [])).toEqual([]);
+  });
+});
+
+describe('finding templates', () => {
+  it('locks every name and number behind a placeholder', () => {
+    const t = templatise('80% of 10 failures are on DEMO-A123. Drug-D 625 too.', ['DEMO-A123', 'Drug-D 625'], 'quality');
+    expect(t.text).not.toMatch(/\d/);
+    expect(t.text.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => t.values[k]!)).toBe('80% of 10 failures are on DEMO-A123. Drug-D 625 too.');
   });
 });
 
