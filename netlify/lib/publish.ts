@@ -9,9 +9,9 @@ export function publicNote(states: Record<string, string>, alerted: boolean): st
       ? 'Closed: a batch on an alert was recalled, and facility acknowledgements and patient reviews are recorded.'
       : 'Closed: follow-up is documented. There is no regulator finding to report.';
   }
-  if (is('storage', 'supported')) return 'Closed: the evidence pointed to storage, not to how the product was made.';
+  if (is('storage', 'supported')) return 'Closed: the evidence pointed to storage conditions. This is not a finding about any manufacturer or batch.';
   if (is('resistance', 'supported') && is('quality', 'weakened')) {
-    return 'Closed: the evidence pointed to resistance, and did not single out a batch.';
+    return 'Closed: the evidence pointed to resistance, and did not single out a batch. This does not clear any batch.';
   }
   return 'Closed: follow-up is documented. There is no public finding.';
 }

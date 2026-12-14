@@ -81,7 +81,10 @@ async function check(url: URL) {
   const alerts = await q(
     `select product_name, batch_number, finding, to_char(publish_date, 'YYYY-MM-DD') as publish_date, source_url, is_synthetic
        from regulator_alerts
-      where ${norm('product_name')} = ${norm('$1')} and upper(trim(batch_number)) = upper($2)
+      where (${norm('product_name')} = ${norm('$1')}
+             or ${norm('product_name')} in (select ${norm('name')} from products
+                                              where exists (select 1 from unnest(aliases) a where ${norm('a')} = ${norm('$1')})))
+        and upper(trim(batch_number)) = upper($2)
       order by publish_date`,
     [input.p, input.b],
   );

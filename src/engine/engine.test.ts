@@ -175,11 +175,14 @@ describe('cannot separate and next test', () => {
 });
 
 describe('drafted text checks', () => {
-  const ids = new Set(['e1']);
-  const run = (text: string, evidence_ids = ['e1']) =>
-    checkSentences([{ text, evidence_ids }], ids, { batch: 'DEMO-A123', share: '80%' });
+  const findings = [
+    { prefix: 'quality', ids: new Set(['e1']) },
+    { prefix: 'storage', ids: new Set(['e2']) },
+  ];
+  const values = { quality_a: '80%', quality_b: 'DEMO-A123' };
+  const run = (text: string, evidence_ids = ['e1']) => checkSentences([{ text, evidence_ids }], findings, values);
   it('fills placeholders', () => {
-    expect(run('{{share}} of failures are on {{batch}}.')[0]?.text).toBe('80% of failures are on DEMO-A123.');
+    expect(run('{{quality_a}} of failures are on {{quality_b}}.')[0]?.text).toBe('80% of failures are on DEMO-A123.');
   });
   it.each(['This caused the failures.', 'The batch is fake.', 'It is SAFE to use.', 'We saw 8 failures.', 'Value {{unknown}} here.'])(
     'drops "%s"',
@@ -187,6 +190,10 @@ describe('drafted text checks', () => {
       expect(run(text)).toEqual([]);
     },
   );
+  it('drops a sentence that cites one finding for another', () => {
+    expect(run('{{quality_a}} of failures.', ['e2'])).toEqual([]);
+    expect(run('A plain sentence.', ['e1', 'e2'])).toEqual([]);
+  });
   it('drops unknown or missing evidence', () => {
     expect(run('A plain sentence.', ['nope'])).toEqual([]);
     expect(run('A plain sentence.', [])).toEqual([]);
@@ -198,6 +205,22 @@ describe('finding templates', () => {
     const t = templatise('80% of 10 failures are on DEMO-A123. Drug-D 625 too.', ['DEMO-A123', 'Drug-D 625'], 'quality');
     expect(t.text).not.toMatch(/\d/);
     expect(t.text.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => t.values[k]!)).toBe('80% of 10 failures are on DEMO-A123. Drug-D 625 too.');
+  });
+});
+
+describe('missing or contradictory information', () => {
+  it('never treats missing temperature records as correct storage', () => {
+    expect(storageRule([], { freezeSensitive: true, heatBudgetHours: 72 }, t).state).toBe('open');
+  });
+  it('does not call a high but unchanged share of resistance mostly susceptible', () => {
+    const out = resistanceRule(lab(40, 32), lab(80, 64), t);
+    expect(out.state).toBe('weakened');
+    expect(out.reason).toContain('has not risen');
+    expect(out.reason).not.toContain('mostly susceptible');
+  });
+  it('links an alert to no record rather than to an unrelated report', () => {
+    const out = qualityRule([failure('A', 'f1', 0), failure('A', 'f2', 1)], [batch('A', { alert: true })], t);
+    expect(out.lines.for.find((l) => l.text.includes('alert'))?.evidenceId).toBeNull();
   });
 });
 

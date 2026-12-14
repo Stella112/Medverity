@@ -50,9 +50,9 @@ const ADMIN = {
 /** A side menu on wide screens, one scrolling row on phones. */
 function Nav({ groups }: { groups: (typeof ADMIN)[] }) {
   return (
-    <nav aria-label="Main" className="flex flex-wrap gap-1 px-3 pb-2 md:flex-col md:flex-nowrap md:gap-4">
+    <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:gap-4 md:overflow-visible">
       {groups.map((group) => (
-        <div key={group.heading} className="flex flex-wrap gap-1 md:flex-col md:gap-0.5">
+        <div key={group.heading} className="flex shrink-0 gap-1 md:flex-col md:gap-0.5">
           <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400 md:block">{group.heading}</p>
           {group.items.map(({ to, label, Icon }) => (
             <NavLink

@@ -97,7 +97,7 @@ export function resistanceRule(window: LabRow[], baseline: LabRow[], t: Threshol
   const flat = shareW <= shareB + t.resistance_flat + EPS;
   if (flat || cluster) {
     const reason = [
-      flat ? 'Organisms are still mostly susceptible.' : null,
+      flat ? 'The share of non-susceptible results has not risen.' : null,
       cluster ? `Failures follow batch ${cluster.batch} across ${cluster.organisms} different organisms.` : null,
       summary,
     ]
@@ -132,6 +132,8 @@ export interface BatchSignal {
   alert: boolean;
   alertSynthetic: boolean;
   inconsistent: boolean;
+  /** The confirmed pack record that showed the inconsistency. */
+  packEvidenceId?: string | null;
   unitsDispensed: number | null;
   evidenceId: string | null;
   /** Facilities that dispensed this batch and reported no failure on it. */
@@ -185,9 +187,9 @@ export function qualityRule(failures: FailureRow[], batches: BatchSignal[], t: T
   }
   for (const b of alerted) {
     const kind = b.alertSynthetic ? 'a synthetic demo alert' : 'a regulator alert';
-    lines.for.push({ text: `Batch ${b.batchNumber} is on ${kind}`, evidenceId: b.evidenceId });
+    lines.for.push({ text: `Batch ${b.batchNumber} is on ${kind}`, evidenceId: null });
   }
-  for (const b of flagged) lines.for.push({ text: `Pack details of batch ${b.batchNumber} are inconsistent`, evidenceId: b.evidenceId });
+  for (const b of flagged) lines.for.push({ text: `Pack details of batch ${b.batchNumber} are inconsistent`, evidenceId: b.packEvidenceId ?? null });
   if (failures.length > known.length) {
     lines.missing.push({ text: `${failures.length - known.length} failure report(s) without a batch number`, evidenceId: null });
   }

@@ -97,9 +97,9 @@ describe.runIf(base)('features from the product description', () => {
     const open = queue.data.cases.find((c) => c.product === 'HepB-D vaccine')!.id;
     expect((await inv(`/api/cases/${open}/publish`, {})).status).toBe(409);
     // The vaccine case carries the overdue recall: finish everything on it, then close.
-    const detail = (await inv<{ facilities: { id: string }[]; actions: { id: string }[] }>(`/api/cases/${open}`)).data;
+    const detail = (await inv<{ actions: { id: string; facilities: { id: string }[] }[] }>(`/api/cases/${open}`)).data;
     const actionId = detail.actions[0]!.id;
-    for (const f of detail.facilities) await inv(`/api/cases/${open}/ack`, { actionId, facilityId: f.id });
+    for (const f of detail.actions[0]!.facilities) await inv(`/api/cases/${open}/ack`, { actionId, facilityId: f.id });
     const clinB = <T>(path: string, body?: unknown) => call<T>('clinician', 'Demo Clinician B', path, body);
     const incoming = (await clinB<{ incoming: { id: string }[] }>('/api/handover')).data.incoming;
     for (const h of incoming) await clinB(`/api/handover/${h.id}`, { action: 'accept' });
@@ -108,7 +108,7 @@ describe.runIf(base)('features from the product description', () => {
     await inv(`/api/cases/${open}/complete`, { actionId });
     expect((await inv(`/api/cases/${open}/close`, {})).status).toBe(200);
     const note = await inv<{ note: string }>(`/api/cases/${open}/publish`, {});
-    expect(note.data.note).toBe('Closed: the evidence pointed to storage, not to how the product was made.');
+    expect(note.data.note).toBe('Closed: the evidence pointed to storage conditions. This is not a finding about any manufacturer or batch.');
     const feed = await call<{ cases: { note: string }[] }>(null, '', '/api/closed');
     expect(feed.data.cases.map((c) => c.note)).toContain(note.data.note);
   }, 120_000);

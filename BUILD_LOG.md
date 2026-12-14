@@ -79,3 +79,5 @@ Then, same day: side menu and simpler queue and case screens; migration 000008 (
 Then: welcome page and a visual style shared with the owner's CareEcho app; migration 20261214230000 (three medicines, with case B now the antimalarial; batch failure counts and rates from a database view); long AI input is split; "Email the link" for reporter sign-in.
 
 Differences from the description that remain: the rules that turn numbers into states are fixed code, fed by SQL queries; there is no email service, so the investigator sends the sign-in link from their own mail; the antimalarial susceptibility results are invented like all demo data and do not reflect how malaria resistance is measured in practice.
+
+Final review (15 December, local): safety gates (no closing before an action; every facility that held a recalled batch must acknowledge; one finding per summary sentence; public wording never clears a manufacturer), clearer first-visit wording, one-row phone menu. 55 tests passed locally. Details in docs/VERIFICATION.md.

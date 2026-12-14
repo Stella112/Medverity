@@ -103,6 +103,7 @@ export async function runCase(pool: Pool, caseId: string): Promise<Result[]> {
               al.alert_id is not null as alert,
               coalesce(al.is_synthetic, false) as "alertSynthetic",
               k.inconsistent or coalesce((b.pack_flags ->> 'confirmed_inconsistency')::boolean, false) as inconsistent,
+              b.pack_flags ->> 'evidence_id' as "packEvidenceId",
               (select sum(d.units)::int from dispensing_weeks d
                  join case_facilities cf on cf.case_id = $1 and cf.facility_id = d.facility_id
                 where d.batch_id = b.id) as "unitsDispensed",

@@ -21,7 +21,7 @@ const inv = <T>(path: string, body?: unknown) => call<T>('investigator', 'Demo I
 interface Detail {
   case: { status: string };
   facilities: { id: string }[];
-  actions: { id: string; type: string }[];
+  actions: { id: string; type: string ; facilities: { id: string }[]}[];
   acks: { facility_id: string }[];
   blockers: { detail: string }[];
 }
@@ -58,7 +58,7 @@ describe.runIf(base)('closing the loop', () => {
     let detail = (await inv<Detail>(`/api/cases/${caseId}`)).data;
     const recall = detail.actions.find((a) => a.type === 'recall')!;
     expect((await inv(`/api/cases/${caseId}/complete`, { actionId: recall.id })).status).toBe(409);
-    for (const f of detail.facilities.filter((x) => !detail.acks.some((a) => a.facility_id === x.id))) {
+    for (const f of recall.facilities.filter((x) => !detail.acks.some((a) => a.facility_id === x.id))) {
       expect((await inv(`/api/cases/${caseId}/ack`, { actionId: recall.id, facilityId: f.id })).status).toBe(200);
     }
 

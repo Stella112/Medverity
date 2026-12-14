@@ -13,7 +13,7 @@ When patients stop responding to a medicine, there are at least three very diffe
 1. **Report.** A pharmacist or clinician reports a suspected failure or a quality complaint. Enough reports for one medicine open a case.
 2. **Evidence intake.** Photograph a lab book page, a pack or a temperature chart, or upload a logger CSV. Two AI models from different vendors read each image. A person checks every field and confirms. Nothing counts before that.
 3. **Differential desk.** Fixed rules weigh resistance, poor quality and storage side by side, show the evidence for, against and missing, and name the next best test.
-4. **Close the loop.** Recalls, facility acknowledgements, patient reviews, chased lab results and shift handovers. The database refuses to close a case while anything is outstanding.
+4. **Close the loop.** Recalls, facility acknowledgements, patient reviews, chased lab results and shift handovers. Every facility that held a recalled batch is asked to acknowledge. The database refuses to close a case before any action is recorded, or while anything is outstanding. Recalls are recorded here only; nothing is sent outside the app.
 5. **Public pages.** Anyone can check a batch against the alerts held, or read the closed cases an investigator has published. No account.
 6. **Reporter sign-in.** A pharmacist or clinician asks for access, an investigator approves, and a one-time link signs them in.
 
@@ -46,6 +46,7 @@ A case opens on 3 or more treatment failure reports for a product across 2 or mo
 
 ## Safety rules
 
+- These are screening signals, not confirmed causes. Thresholds and heat budgets are demo values.
 - No verdicts: the app never states that a medicine is bad, was the reason for harm, or is all right to use.
 - The public check's "not found" answer is always: "Not on any alert we hold. This does not mean the medicine is safe."
 - AI never decides. It reads, matches and drafts; a person confirms; rules decide.
@@ -59,6 +60,12 @@ A case opens on 3 or more treatment failure reports for a product across 2 or mo
 ## Real regulator alerts
 
 The demo ships with one synthetic alert and one real one: [NAFDAC Public Alert No. 35/2025](https://nafdac.gov.ng/public-alert-no-35-2025-substandard-batches-of-annmox-amoxicillin-suspensions-125mg-5ml-and-jawamox-amoxicillin-suspension-125mg-5ml-manufactured-by-jawa-international-ltd-due-to-low-ac/) (Annmox 360M, Jawamox 4290M and 4231M), released 22 October 2025. No demo case, report or patient is linked to those products. To add real ones, put them in `data/regulator_alerts.json` as `{product_name, batch_number, finding, publish_date, source_url}` with an `https` source, run `node scripts/load-alerts.mjs`, check the generated migration and deploy.
+
+## More
+
+- [Problem research](docs/RESEARCH.md)
+- [Submission pack: positioning, comparison, architecture, demo script, limitations](docs/SUBMISSION.md)
+- [Verification report](docs/VERIFICATION.md)
 
 ## Run locally
 
@@ -83,7 +90,8 @@ Optional environment variable: `ADMIN_PASSCODE` lets an investigator edit thresh
 
 - A demo, not a medical device. The rules are screening rules that have not been clinically validated.
 - Demo roles have no sign-in: anyone can act as anyone, and everyone shares one database. "Reset demo data" restores it. Reporter links show how sign-in would work; they are not access control.
-- There is no email service, so the investigator copies a reporter's link and sends it.
+- There is no email service, so the investigator sends a reporter's link from their own mail app.
+- The same failure reported twice is counted twice.
 - Dispensing records and outstanding lab requests are demo data; there is no screen or import for them.
 - Real use would need patient consent, data-sharing agreements and a link to each hospital's record system.
 - AI calls are capped at 20 per visitor and 100 in total per day. Model matching of names and reading of new images stops at the cap.

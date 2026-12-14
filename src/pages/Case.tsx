@@ -200,7 +200,7 @@ export default function Case() {
                 {!c.is_antibiotic && (
                   <section className="rounded-lg border border-dashed border-slate-300 p-4">
                     <h3 className="font-semibold">Resistance</h3>
-                    <p className="mt-2 text-sm text-slate-600">Not applicable: this product is not an antibiotic.</p>
+                    <p className="mt-2 text-sm text-slate-600">Not applicable: this product is not an antimicrobial.</p>
                   </section>
                 )}
                 {data.hypotheses.map((h) => (
@@ -230,6 +230,13 @@ export default function Case() {
                   </section>
                 ))}
               </div>
+
+              <p className="text-sm text-slate-600">
+                These are screening signals from fixed rules, not confirmed causes. The thresholds and heat budgets are demo values that have not
+                been clinically validated.
+                {c.antimalarial &&
+                  ' The malaria results are illustrative: real antimalarial resistance is assessed with efficacy studies and molecular markers, not routine susceptibility tests.'}
+              </p>
 
               <section className="rounded-lg border border-slate-200 p-4">
                 <h2 className="font-semibold">Ruled out for now, and why</h2>

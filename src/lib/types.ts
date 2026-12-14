@@ -18,6 +18,8 @@ export interface Action {
   owner: string;
   batch_id: string | null;
   batch_number: string | null;
+  /** For a recall: every facility that must acknowledge it. */
+  facilities: { id: string; name: string }[] | null;
 }
 export interface CaseData {
   case: {
@@ -28,6 +30,7 @@ export interface CaseData {
     status: string;
     public_note: string | null;
     is_antibiotic: boolean;
+    antimalarial: boolean;
     window_start: string;
     window_end: string;
     is_synthetic: boolean;
@@ -38,6 +41,7 @@ export interface CaseData {
   actions: Action[];
   acks: { action_id: string; facility_id: string; acked_by: string; acked_at: string }[];
   blockers: { kind: string; detail: string }[];
+  history: { at: string; actor: string; action: string }[];
   batches: { id: string; batch_number: string }[];
   people: { id: string; name: string; role: string }[];
   evidence: {

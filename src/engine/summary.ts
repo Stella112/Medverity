@@ -35,11 +35,19 @@ export function templatise(text: string, names: string[], prefix: string): { tex
   return { text: out, values };
 }
 
-export function checkSentences(sentences: Sentence[], allowedIds: Set<string>, values: Record<string, string>): Sentence[] {
+export interface Finding {
+  /** The placeholder prefix of this finding. */
+  prefix: string;
+  ids: Set<string>;
+}
+
+/** A sentence may cite the evidence, and use the figures, of one finding only. */
+export function checkSentences(sentences: Sentence[], findings: Finding[], values: Record<string, string>): Sentence[] {
   return sentences.flatMap((s) => {
-    if (s.evidence_ids.length === 0 || !s.evidence_ids.every((id) => allowedIds.has(id))) return [];
     const names = [...s.text.matchAll(placeholder)].map((m) => m[1]!);
     if (!names.every((n) => Object.hasOwn(values, n))) return [];
+    const own = findings.some((f) => s.evidence_ids.every((id) => f.ids.has(id)) && names.every((n) => n.startsWith(`${f.prefix}_`)));
+    if (s.evidence_ids.length === 0 || !own) return [];
     const rest = s.text.replace(placeholder, ' ');
     // Numbers, batch and product names may only arrive through placeholders.
     if (/[0-9{}]/.test(rest) || bannedPattern.test(rest)) return [];

@@ -60,7 +60,7 @@ export async function draftSummary(caseId: string, visitor: string): Promise<{ s
     return { explanation: EXPLANATION[h.hypothesis], standing: STANDING[h.state], finding: t.text, evidence_ids: h.evidence_ids.slice(0, 6) };
   });
   const input = { findings, actions };
-  const allowed = new Set(findings.flatMap((f) => f.evidence_ids));
+  const allowed = states.map((h, i) => ({ prefix: h.hypothesis, ids: new Set(findings[i]!.evidence_ids) }));
   const settings = await getSettings();
   const key = createHash('sha256').update(JSON.stringify({ SYSTEM, input, values })).digest('hex');
 

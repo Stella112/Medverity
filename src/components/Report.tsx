@@ -49,7 +49,7 @@ export default function Report({ data, summary }: { data: CaseData; summary: { t
         {data.actions.map((a) => (
           <li key={a.id}>
             {title(a.type)} {a.batch_number}: {a.owner}, due {date(a.due_date)}, {a.status === 'done' ? 'done' : 'open'}.
-            {a.type === 'recall' && ` Acknowledged by ${data.acks.filter((x) => x.action_id === a.id).length} of ${data.facilities.length}.`}
+            {a.type === 'recall' && ` Acknowledged by ${data.acks.filter((x) => x.action_id === a.id).length} of ${a.facilities?.length ?? 0}.`}
           </li>
         ))}
       </ul>
@@ -62,6 +62,14 @@ export default function Report({ data, summary }: { data: CaseData; summary: { t
         {data.evidence.map((e, i) => (
           <li key={e.id}>
             E{i + 1}: {title(e.kind)}, {e.facility}, confirmed by {e.confirmed_by ?? 'nobody yet'} on {date(e.confirmed_at)} ({e.id})
+          </li>
+        ))}
+      </ul>
+      <h2 className="mt-3 font-bold">Audit trail (times in UTC)</h2>
+      <ul>
+        {data.history.map((h, i) => (
+          <li key={i}>
+            {h.at}: {title(h.action)}, {h.actor}
           </li>
         ))}
       </ul>

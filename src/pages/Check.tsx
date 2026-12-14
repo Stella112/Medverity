@@ -112,6 +112,7 @@ export default function Check() {
           </button>
           {reading.busy && <Loading label="Reading the pack" />}
         </div>
+        <p className="text-xs text-slate-500">A pack photo is sent to an AI model through Netlify AI Gateway to be read.</p>
         {reading.note && (
           <p role="status" className="text-sm text-teal-800">
             {reading.note}

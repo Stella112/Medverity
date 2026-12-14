@@ -26,7 +26,16 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
     setNote(undefined);
     try {
       const out = await api<{ followups?: number }>(`/api/cases/${data.case.id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
-      if (out.followups !== undefined) setNote(`Action created. ${out.followups} follow-up task(s) made for affected patients.`);
+      if (out.followups !== undefined) {
+        const recall = (body as { type?: string }).type === 'recall';
+        setNote(
+          !recall
+            ? 'Action recorded.'
+            : out.followups > 0
+              ? `Recall recorded. ${out.followups} follow-up task(s) made for potentially affected patient codes.`
+              : 'Recall recorded. No patient-level dispensing records are held for this batch, so each facility must identify patients from its own records.',
+        );
+      }
       await reload();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That did not work.');
@@ -68,11 +77,23 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
         ) : data.blockers.length === 0 ? (
           <p className="mt-1 text-sm">Nothing. Every action, acknowledgement, review and handover is documented.</p>
         ) : (
-          <ul className="mt-1 list-disc pl-5 text-sm">
-            {data.blockers.map((b, i) => (
-              <li key={i}>{b.detail}</li>
-            ))}
-          </ul>
+          <>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {data.blockers.slice(0, 8).map((b, i) => (
+                <li key={i}>{b.detail}</li>
+              ))}
+            </ul>
+            {data.blockers.length > 8 && (
+              <details className="text-sm">
+                <summary className="cursor-pointer pl-5 text-teal-800">and {data.blockers.length - 8} more</summary>
+                <ul className="list-disc pl-5">
+                  {data.blockers.slice(8).map((b, i) => (
+                    <li key={i}>{b.detail}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
@@ -105,6 +126,7 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
         {data.actions.length === 0 && <Empty>No action yet. Add a test, recall or referral below.</Empty>}
         {data.actions.map((a) => {
           const have = acks(a.id);
+          const recallAt = a.facilities ?? [];
           return (
             <article key={a.id} className="rounded-lg border border-slate-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -128,11 +150,11 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
               {a.type === 'recall' && (
                 <>
                   <p className="mt-2 text-sm font-medium">
-                    Acknowledged by {have.length} of {data.facilities.length} facilities
+                    Acknowledged by {have.length} of {recallAt.length} facilities that held or are part of the case
                   </p>
-                  <progress className="h-2 w-full accent-teal-700" max={data.facilities.length} value={have.length} aria-label="Acknowledgement progress" />
+                  <progress className="h-2 w-full accent-teal-700" max={recallAt.length} value={have.length} aria-label="Acknowledgement progress" />
                   <ul className="mt-2 divide-y divide-slate-100">
-                    {data.facilities.map((f) => {
+                    {recallAt.map((f) => {
                       const ack = have.find((x) => x.facility_id === f.id);
                       return (
                         <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -167,6 +189,7 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
       {investigator && !closed && (
         <form onSubmit={submit} className="space-y-3 rounded-lg border border-slate-200 p-4">
           <h2 className="font-semibold">Add an action</h2>
+          <p className="text-sm text-slate-600">Demo: a recall is recorded here and creates tasks. Nothing is sent to anyone outside Medverity.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">
               Type

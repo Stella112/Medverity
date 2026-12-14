@@ -186,7 +186,7 @@ export default function Intake() {
   );
 
   return (
-    <Page title="Evidence intake" intro="Two AI models read the record. Nothing counts until a person checks it and presses Confirm.">
+    <Page title="Evidence intake" intro="Two AI models read the record. Nothing counts until a person checks it and presses Confirm. Agreement between the models is not proof: compare each field with the image.">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Kind of record">
         {KINDS.map((k) => (
           <button
@@ -232,6 +232,10 @@ export default function Intake() {
           <SyntheticTag />
         </div>
       )}
+
+      <p className="text-sm text-slate-600">
+        Upload made-up records only, never real patient information. Images are sent to AI models through Netlify AI Gateway.
+      </p>
 
       {busy && <Loading label={busy} />}
       {error && <ErrorState message={error} />}

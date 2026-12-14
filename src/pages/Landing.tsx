@@ -56,12 +56,12 @@ export default function Landing({ onTour }: { onTour: () => void }) {
           <div>
             <p className="eyebrow">Detect · follow · protect</p>
             <h1 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              A medicine safety desk that finds out <span className="gradient-text">why a medicine failed.</span>
+              When a medicine fails, see what the evidence supports, <span className="gradient-text">and get it acted on.</span>
             </h1>
-            <p className="mt-5 text-lg">Detect the failure, follow the evidence, protect the patient.</p>
+            <p className="mt-5 text-lg">The shared morning desk for safety investigators, pharmacists, lab and storage staff and clinicians.</p>
             <p className="mt-3 max-w-xl text-slate-600">
-              Resistance, poor quality or bad storage: Medverity joins the evidence, shows what it supports, and keeps every case open until
-              follow-up is documented.
+              Resistance, poor quality or bad storage: Medverity joins lab, pharmacy and storage records, tracks recalls, patient reviews and
+              handovers, and will not let a case close while anything is unfinished.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/queue" className="flex items-center gap-2 rounded-md bg-teal-700 px-6 py-3 font-semibold text-white">

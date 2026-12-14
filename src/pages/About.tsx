@@ -35,6 +35,11 @@ export default function About() {
         <li>Real use would need patient consent, data-sharing agreements and a link to each hospital's record system.</li>
         <li>AI calls are capped per visitor and per day. Past the cap, only stored sample readings are available.</li>
         <li>A batch that is on no alert here may still have problems.</li>
+        <li>A recall is recorded and tracked inside Medverity only. Nothing is sent to facilities, patients or a regulator.</li>
+        <li>Weekly dispensing counts cannot identify patients. Follow-up tasks come only from coded dispensing records, where they exist.</li>
+        <li>The same failure reported twice is counted twice. Duplicates are not detected.</li>
+        <li>A follow-up recorded as unreachable counts as documented; it does not mean the patient was reviewed.</li>
+        <li>The antimalarial results are invented and do not reflect how malaria drug resistance is measured.</li>
       </ul>
     </Page>
   );
