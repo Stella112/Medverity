@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { IDENTITY_EVENT, PEOPLE, loadIdentity, switchIdentity, type Identity } from './lib/role.ts';
+import Case from './pages/Case.tsx';
 import Intake from './pages/Intake.tsx';
+import Queue from './pages/Queue.tsx';
 import { Empty, Page } from './components/ui.tsx';
 
 const NAV = [
@@ -57,7 +59,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200">
+      <header className="border-b border-slate-200 print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="text-lg font-semibold text-teal-700">
             Medverity
@@ -82,10 +84,10 @@ export default function App() {
       {/* key remounts pages so data reloads for the chosen person */}
       <main key={identity.user} className="mx-auto max-w-6xl px-4 py-8">
         <Routes>
-          <Route path="/" element={<Placeholder title="Morning queue" />} />
+          <Route path="/" element={<Queue />} />
           <Route path="/intake" element={<Intake />} />
           <Route path="/batch/:id" element={<Placeholder title="Batch passport" />} />
-          <Route path="/case/:id" element={<Placeholder title="Differential desk" />} />
+          <Route path="/case/:id" element={<Case />} />
           <Route path="/followup" element={<Placeholder title="Patient follow-up" />} />
           <Route path="/handover" element={<Placeholder title="Shift handover" />} />
           <Route path="/settings" element={<Placeholder title="Settings" />} />

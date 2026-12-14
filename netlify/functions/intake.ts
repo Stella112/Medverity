@@ -6,6 +6,7 @@ import { IMAGE_KINDS, SCHEMAS, type ImageKind, type LabBookReading, type PackRea
 import { parseLoggerCsv } from '../../src/engine/csv.ts';
 import { LIMIT_MESSAGE, reserveCall, visitorOf } from '../lib/ai.ts';
 import { confirmEvidence, confirmSchema } from '../lib/confirm.ts';
+import { afterEvidence, afterStorageEvidence, rerunOpenCases } from '../lib/engine.ts';
 import { db, handle, HttpError, json, requireRole, type Role } from '../lib/http.ts';
 import { lookupFrom, matchNames, type NameType } from '../lib/names.ts';
 import { getSettings, type Settings } from '../lib/settings.ts';
@@ -143,7 +144,12 @@ export default handle(async (req) => {
   if (action === 'confirm' && req.method === 'POST') {
     const body = confirmSchema.parse(await req.json());
     const who = requireRole(req, ROLE_FOR[body.kind]);
-    return json(await confirmEvidence(body, who.user));
+    const saved = await confirmEvidence(body, who.user);
+    // Confirmed evidence reaches the engine at once.
+    if (body.kind === 'lab_book_photo') await rerunOpenCases();
+    else if (body.kind === 'pack_photo') await afterEvidence([body.productId]);
+    else await afterStorageEvidence();
+    return json(saved);
   }
   throw new HttpError(404, 'Not found.');
 });
