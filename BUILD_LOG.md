@@ -63,4 +63,4 @@ Credits: 2 production deploys (30) plus a few AI calls.
 
 ## Phase 6: tour, about, reset, README
 - Built: 10-step tour, About and limits, two-press reset, README.
-- Verified: all 37 tests on the live site; all 10 tour steps in a browser (local); 375 px width has no sideways page scroll on the screens checked; no console errors on live screens checked; PageSpeed accessibility 100 on the queue.
+- Verified: all 37 tests on the live site; all 10 tour steps in a browser (local); 375 px width has no sideways page scroll on the screens checked; no console errors on live screens checked; PageSpeed (Lighthouse) accessibility on mobile: queue 100, desk 97.
