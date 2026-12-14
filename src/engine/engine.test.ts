@@ -80,6 +80,14 @@ describe('resistance rule', () => {
   it('is open when the baseline is too small', () => {
     expect(resistanceRule(lab(40, 20), lab(10, 1), t).state).toBe('open');
   });
+  it('is weakened when failures follow one batch across organisms', () => {
+    const rows = [
+      { ...failure('A', 'f1', 1), organismId: 'o1' },
+      { ...failure('A', 'f2', 2), organismId: 'o2' },
+    ];
+    expect(resistanceRule(lab(100, 21), lab(100, 15), t, rows).state).toBe('weakened');
+    expect(resistanceRule(lab(40, 20), lab(80, 12), t, rows).state).toBe('supported');
+  });
   it('needs both a 15 point rise and p below 0.05', () => {
     expect(resistanceRule(lab(40, 20), lab(80, 12), t).state).toBe('supported');
     expect(resistanceRule(lab(30, 9), lab(30, 4), t).state).toBe('open'); // rise of 17 points, p about 0.1
@@ -105,11 +113,23 @@ describe('quality rule', () => {
   });
   it('is weakened when failures spread widely, open below three known batches', () => {
     const rows = ['A', 'B', 'C', 'D'].flatMap((b) => [failure(b, 'f1', 1), failure(b, 'f2', 2)]);
-    expect(qualityRule(rows, [], t).state).toBe('weakened');
+    expect(qualityRule(rows, [batch('A', { unitsDispensed: 100 })], t).state).toBe('weakened');
+    expect(qualityRule(rows, [batch('A')], t).reason).toBe('No dispensing counts for the batch.');
     expect(qualityRule([failure('A'), failure('B'), failure(null)], [], t).state).toBe('open');
   });
+  it('is weakened when one site has every failure and others used the batch without any', () => {
+    const rows = [1, 2, 3].map((i) => failure('A', 'f1', i));
+    expect(qualityRule(rows, [batch('A', { quietSites: 2 })], t).state).toBe('weakened');
+  });
+  it('shows no percentage or rate below 30 reports', () => {
+    const few = [1, 2, 3].map((i) => failure('A', `f${i}`, i));
+    const small = qualityRule(few, [batch('A', { unitsDispensed: 500 })], t);
+    expect(small.reason).toBe('3 of 3 failures with a known batch are on A, at 3 facilities.');
+    expect(small.metrics.rate).toBe('No rate: fewer than 30 reports.');
+  });
   it('shows a rate only with dispensing counts', () => {
-    expect(qualityRule([failure('A')], [batch('A', { unitsDispensed: 500 })], t).metrics.rate).toBe('2 failures per 1,000 units dispensed');
+    const many = Array.from({ length: 30 }, (_, i) => failure('A', 'f1', i));
+    expect(qualityRule(many, [batch('A', { unitsDispensed: 15000 })], t).metrics.rate).toBe('2 failures per 1,000 units dispensed');
     expect(qualityRule([failure('A')], [batch('A')], t).metrics.rate).toBe('No rate: dispensing counts missing.');
   });
 });
@@ -185,7 +205,7 @@ describe('boundary', () => {
   it('engine code never reads patient, follow-up or handover tables', () => {
     const dir = new URL('.', import.meta.url);
     for (const file of readdirSync(dir).filter((f) => !f.endsWith('.test.ts'))) {
-      expect(readFileSync(new URL(file, dir), 'utf8')).not.toMatch(/patient_exposures|followup_tasks|handovers/);
+      expect(readFileSync(new URL(file, dir), 'utf8')).not.toMatch(/patient_exposures|followup_tasks|handovers|dispensing_records|lab_requests|reporter_requests/);
     }
   });
 });

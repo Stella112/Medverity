@@ -61,22 +61,27 @@ export async function confirmEvidence(body: ConfirmBody, user: string) {
         saved += 1;
       }
     } else if (body.kind === 'pack_photo') {
+      // The database refuses an expiry that is not after manufacture, so such dates are kept on the flag.
+      const badDates = !!body.mfgDate && !!body.expiryDate && body.expiryDate <= body.mfgDate;
       const inserted = await client.query(
-        `insert into batches (product_id, batch_number, mfg_date, expiry_date, registration_number)
-         values ($1, $2, $3, $4, $5) on conflict (product_id, batch_number) do nothing`,
-        [body.productId, body.batchNumber, body.mfgDate, body.expiryDate, body.registrationNumber],
+        `insert into batches (product_id, batch_number, mfg_date, expiry_date, registration_number, manufacturer)
+         select $1, $2, $3, $4, $5, p.manufacturer from products p where p.id = $1
+         on conflict (product_id, batch_number) do nothing`,
+        [body.productId, body.batchNumber, badDates ? null : body.mfgDate, badDates ? null : body.expiryDate, body.registrationNumber],
       );
       saved = inserted.rowCount ?? 0;
       const batch = await client.query('select id from batches where product_id = $1 and batch_number = $2', [body.productId, body.batchNumber]);
       batchId = (batch.rows[0] as { id: string }).id;
       // A confirmed pack that is internally inconsistent is recorded on the batch.
       await client.query(
-        `update batches b set pack_flags = b.pack_flags || jsonb_build_object('confirmed_inconsistency', true, 'evidence_id', $2::text)
+        `update batches b set pack_flags = b.pack_flags
+             || jsonb_build_object('confirmed_inconsistency', true, 'evidence_id', $2::text)
+             || case when $3::boolean then jsonb_build_object('expiry_not_after_mfg', true, 'mfg_date', $4::text, 'expiry_date', $5::text)
+                     else '{}'::jsonb end
            from products p
           where b.id = $1 and p.id = b.product_id
-            and (($3::date is not null and $4::date is not null and $4::date <= $3::date)
-                 or ($5::text is not null and $5::text !~ p.registration_regex))`,
-        [batchId, body.evidenceId, body.mfgDate, body.expiryDate, body.registrationNumber],
+            and ($3::boolean or ($6::text is not null and $6::text !~ p.registration_regex))`,
+        [batchId, body.evidenceId, badDates, body.mfgDate, body.expiryDate, body.registrationNumber],
       );
     } else {
       for (const r of body.readings) {
@@ -90,13 +95,27 @@ export async function confirmEvidence(body: ConfirmBody, user: string) {
       }
     }
 
+    // Detected excursions: confirmed readings outside the limits of a product held at that site.
+    let excursions: number | null = null;
+    if (body.kind === 'temp_chart_photo' || body.kind === 'logger_csv') {
+      const out = await client.query(
+        `select count(distinct r.ts)::int as n from storage_readings r
+           join dispensing_weeks d on d.facility_id = r.facility_id
+           join batches b on b.id = d.batch_id
+           join products p on p.id = b.product_id
+          where r.evidence_id = $1 and (r.temp_c > p.max_c or r.temp_c < p.min_c)`,
+        [body.evidenceId],
+      );
+      excursions = (out.rows[0] as { n: number }).n;
+    }
+
     await client.query(`select fn_audit($1, 'evidence_confirmed', 'evidence', $2, null, $3)`, [
       user,
       body.evidenceId,
       JSON.stringify({ kind: body.kind, saved }),
     ]);
     await client.query('commit');
-    return { saved, batchId, facilityId };
+    return { saved, batchId, facilityId, excursions };
   } catch (error) {
     await client.query('rollback');
     if ((error as { code?: string }).code === '23505') throw new HttpError(409, 'This same image was already confirmed.');

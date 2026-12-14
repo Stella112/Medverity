@@ -14,8 +14,9 @@ const norm = (x: string) => clean.replace('%', x);
 async function passport(id: string) {
   const [batch] = await q<{ product_id: string }>(
     `select b.id, b.batch_number, p.id as product_id, p.name as product, p.min_c::float8, p.max_c::float8,
-            to_char(b.mfg_date, 'YYYY-MM-DD') as mfg_date, to_char(b.expiry_date, 'YYYY-MM-DD') as expiry_date,
-            b.registration_number, b.is_synthetic, k.expiry_not_after_mfg, k.registration_bad,
+            coalesce(to_char(b.mfg_date, 'YYYY-MM-DD'), b.pack_flags ->> 'mfg_date') as mfg_date,
+            coalesce(to_char(b.expiry_date, 'YYYY-MM-DD'), b.pack_flags ->> 'expiry_date') as expiry_date,
+            b.registration_number, b.manufacturer, b.is_synthetic, k.expiry_not_after_mfg, k.registration_bad,
             coalesce((b.pack_flags ->> 'confirmed_inconsistency')::boolean, false) as confirmed_inconsistency
        from batches b join products p on p.id = b.product_id join v_batch_checks k on k.batch_id = b.id
       where b.id = $1`,
@@ -101,8 +102,14 @@ async function check(url: URL) {
     );
     if (held?.flagged) issues.push('Pack details recorded for this batch do not add up.');
   }
+  // Reports are private until an investigator approves them, and are never shown as a finding.
+  const [community] = await q<{ n: number }>(
+    `select count(*)::int as n from reports r join batches b on b.id = r.batch_id join products p on p.id = r.product_id
+      where r.public_approved and upper(trim(b.batch_number)) = upper($2) and ${norm('p.name')} = ${norm('$1')}`,
+    [input.p, input.b],
+  );
   const result = alerts.length ? 'on_alert' : issues.length ? 'details_wrong' : 'not_listed';
-  return json({ products, result, alerts, issues });
+  return json({ products, result, alerts, issues, reports: community!.n });
 }
 
 const readSchema = z.object({ mime: z.enum(['image/png', 'image/jpeg']), data: z.string().min(100), hash: z.string().length(64) });

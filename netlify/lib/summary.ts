@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { chunk } from '../../src/ai/chunk.ts';
 import { askJson } from '../../src/ai/readers.ts';
 import { checkSentences, templatise, type Sentence } from '../../src/engine/summary.ts';
 import { LIMIT_MESSAGE, reserveCall } from './ai.ts';
@@ -32,7 +33,9 @@ const STANDING: Record<string, string> = {
   open: 'cannot yet judge',
   cannot_separate: 'points towards, but cannot be told apart from another explanation',
 };
-const EXPLANATION: Record<string, string> = { resistance: 'antibiotic resistance', quality: 'poor product quality', storage: 'poor storage' };
+// The gateway takes at most 200k tokens of input; this stays well inside it.
+const MAX_CHARS = 300_000;
+const EXPLANATION: Record<string, string> = { resistance: 'drug resistance', quality: 'poor product quality', storage: 'poor storage' };
 
 export async function draftSummary(caseId: string, visitor: string): Promise<{ sentences: Sentence[]; dropped: number }> {
   const { pool } = db();
@@ -67,18 +70,23 @@ export async function draftSummary(caseId: string, visitor: string): Promise<{ s
   ]);
   let output = (stored.rows[0] as { output: z.infer<typeof schema> } | undefined)?.output;
   if (!output) {
-    if (!(await reserveCall(visitor, settings))) throw new HttpError(429, LIMIT_MESSAGE);
-    try {
-      output = await askJson<z.infer<typeof schema>>({
-        model: settings.model_text,
-        system: SYSTEM,
-        prompt: JSON.stringify(input),
-        schema,
-        maxTokens: 1500,
-      });
-    } catch (error) {
-      console.error('summary failed', error);
-      throw new HttpError(502, 'The summary could not be drafted just now. The findings above are unaffected.');
+    output = { sentences: [] };
+    const groups = chunk(findings, MAX_CHARS);
+    for (const [i, group] of groups.entries()) {
+      if (!(await reserveCall(visitor, settings))) throw new HttpError(429, LIMIT_MESSAGE);
+      try {
+        const part = await askJson<z.infer<typeof schema>>({
+          model: settings.model_text,
+          system: SYSTEM,
+          prompt: JSON.stringify({ findings: group, actions: i === groups.length - 1 ? actions : [] }),
+          schema,
+          maxTokens: 1500,
+        });
+        output.sentences.push(...part.sentences);
+      } catch (error) {
+        console.error('summary failed', error);
+        throw new HttpError(502, 'The summary could not be drafted just now. The findings above are unaffected.');
+      }
     }
     await pool.query(
       "insert into ai_cache (image_hash, kind, model, output) values ($1, 'summary', $2, $3) on conflict do nothing",

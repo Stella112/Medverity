@@ -51,7 +51,20 @@ export default function CloseLoop({ data, reload }: { data: CaseData; reload: ()
       <section className="rounded-lg border border-slate-200 p-4">
         <h2 className="font-semibold">What still blocks closing</h2>
         {closed ? (
-          <p className="mt-1 text-sm">This case is closed.</p>
+          <>
+            <p className="mt-1 text-sm">This case is closed.</p>
+            {data.case.public_note ? (
+              <p className="mt-2 text-sm">
+                Published to <Link className="text-teal-800 underline" to="/closed">closed cases</Link>: {data.case.public_note}
+              </p>
+            ) : (
+              investigator && (
+                <button type="button" className={`${button} mt-2`} disabled={!!busy} onClick={() => void post('publish', {}, 'publish')}>
+                  Approve for the public feed
+                </button>
+              )
+            )}
+          </>
         ) : data.blockers.length === 0 ? (
           <p className="mt-1 text-sm">Nothing. Every action, acknowledgement, review and handover is documented.</p>
         ) : (

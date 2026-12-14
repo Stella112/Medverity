@@ -4,7 +4,7 @@ const TABLES = [
   'people', 'facilities', 'products', 'ref_organisms', 'ref_antibiotics', 'batches', 'dispensing_weeks',
   'lab_results', 'storage_readings', 'regulator_alerts', 'reports', 'evidence', 'ai_cache', 'cases',
   'case_facilities', 'case_reports', 'hypothesis_states', 'actions', 'recall_acks', 'patient_exposures',
-  'followup_tasks', 'shifts', 'handovers', 'audit_log', 'settings',
+  'followup_tasks', 'dispensing_records', 'lab_requests', 'reporter_requests', 'shifts', 'handovers', 'audit_log', 'settings',
 ];
 
 export default handle(async () => {

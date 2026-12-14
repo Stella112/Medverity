@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "product_name": "Annmox",
+    "batch_number": "360M",
+    "finding": "NAFDAC Public Alert No. 35/2025: \"The products failed laboratory analysis due to low Active Pharmaceutical Ingredient (API) content.\"",
+    "publish_date": "2025-10-22",
+    "source_url": "https://nafdac.gov.ng/public-alert-no-35-2025-substandard-batches-of-annmox-amoxicillin-suspensions-125mg-5ml-and-jawamox-amoxicillin-suspension-125mg-5ml-manufactured-by-jawa-international-ltd-due-to-low-ac/"
+  },
+  {
+    "product_name": "Jawamox",
+    "batch_number": "4290M",
+    "finding": "NAFDAC Public Alert No. 35/2025: \"The products failed laboratory analysis due to low Active Pharmaceutical Ingredient (API) content.\"",
+    "publish_date": "2025-10-22",
+    "source_url": "https://nafdac.gov.ng/public-alert-no-35-2025-substandard-batches-of-annmox-amoxicillin-suspensions-125mg-5ml-and-jawamox-amoxicillin-suspension-125mg-5ml-manufactured-by-jawa-international-ltd-due-to-low-ac/"
+  },
+  {
+    "product_name": "Jawamox",
+    "batch_number": "4231M",
+    "finding": "NAFDAC Public Alert No. 35/2025: \"The products failed laboratory analysis due to low Active Pharmaceutical Ingredient (API) content.\"",
+    "publish_date": "2025-10-22",
+    "source_url": "https://nafdac.gov.ng/public-alert-no-35-2025-substandard-batches-of-annmox-amoxicillin-suspensions-125mg-5ml-and-jawamox-amoxicillin-suspension-125mg-5ml-manufactured-by-jawa-international-ltd-due-to-low-ac/"
+  }
+]

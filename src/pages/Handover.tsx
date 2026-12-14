@@ -91,9 +91,11 @@ export default function Handover() {
               <Empty>You have no open items to hand over.</Empty>
             ) : (
               <>
-                <ul className="list-disc pl-5 text-sm">
+                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">
                   {data.mine.map((i) => (
-                    <li key={i.label}>{i.label}</li>
+                    <li key={i.label} className="px-3 py-2">
+                      {i.label}
+                    </li>
                   ))}
                 </ul>
                 <div className="flex flex-wrap items-center gap-2">

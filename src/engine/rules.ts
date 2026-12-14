@@ -51,7 +51,8 @@ export interface LabRow {
   evidenceId: string;
 }
 
-export function resistanceRule(window: LabRow[], baseline: LabRow[], t: Thresholds): Result {
+/** `exactP` is the database's exact test; without it (unit tests) the same test runs here. */
+export function resistanceRule(window: LabRow[], baseline: LabRow[], t: Thresholds, failures: FailureRow[] = [], exactP?: number): Result {
   const ns = (rows: LabRow[]) => rows.filter((r) => r.result !== 'S').length;
   const lines = empty();
   const ids = unique([...window, ...baseline].map((r) => r.evidenceId));
@@ -75,7 +76,7 @@ export function resistanceRule(window: LabRow[], baseline: LabRow[], t: Threshol
 
   const shareW = ns(window) / window.length;
   const shareB = ns(baseline) / baseline.length;
-  const p = fisherOneSided(ns(window), window.length - ns(window), ns(baseline), baseline.length - ns(baseline));
+  const p = exactP ?? fisherOneSided(ns(window), window.length - ns(window), ns(baseline), baseline.length - ns(baseline));
   Object.assign(base.metrics, {
     ns_window: ns(window),
     ns_baseline: ns(baseline),
@@ -91,8 +92,17 @@ export function resistanceRule(window: LabRow[], baseline: LabRow[], t: Threshol
     const facilities = unique(window.filter((r) => r.result !== 'S').map((r) => r.facilityId));
     return { ...base, state: 'supported', reason: summary, facilities };
   }
-  if (shareW <= shareB + t.resistance_flat + EPS) {
-    const reason = `Organisms are still mostly susceptible. ${summary}`;
+  // Failures that follow one batch across different organisms argue against resistance.
+  const cluster = oneBatchAcrossOrganisms(failures, t);
+  const flat = shareW <= shareB + t.resistance_flat + EPS;
+  if (flat || cluster) {
+    const reason = [
+      flat ? 'Organisms are still mostly susceptible.' : null,
+      cluster ? `Failures follow batch ${cluster.batch} across ${cluster.organisms} different organisms.` : null,
+      summary,
+    ]
+      .filter(Boolean)
+      .join(' ');
     lines.against.push({ text: reason, evidenceId: firstId });
     return settle({ ...base, state: 'weakened', reason });
   }
@@ -104,6 +114,18 @@ export interface FailureRow {
   facilityId: string;
   batchNumber: string | null;
   evidenceId: string;
+  organismId?: string | null;
+}
+
+/** The batch holding most failures, at two or more sites, with two or more organisms named. */
+function oneBatchAcrossOrganisms(failures: FailureRow[], t: Thresholds) {
+  const known = failures.filter((f) => f.batchNumber !== null);
+  const counts = new Map<string, FailureRow[]>();
+  for (const f of known) counts.set(f.batchNumber!, [...(counts.get(f.batchNumber!) ?? []), f]);
+  const [batch, rows] = [...counts].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0] ?? [null, [] as FailureRow[]];
+  if (!batch || rows.length / known.length < t.quality_top_share - EPS) return null;
+  const organisms = unique(rows.flatMap((r) => (r.organismId ? [r.organismId] : []))).length;
+  return unique(rows.map((r) => r.facilityId)).length >= 2 && organisms >= 2 ? { batch, organisms } : null;
 }
 export interface BatchSignal {
   batchNumber: string;
@@ -112,28 +134,48 @@ export interface BatchSignal {
   inconsistent: boolean;
   unitsDispensed: number | null;
   evidenceId: string | null;
+  /** Facilities that dispensed this batch and reported no failure on it. */
+  quietSites?: number;
 }
 
-export function qualityRule(failures: FailureRow[], batches: BatchSignal[], t: Thresholds): Result {
+export interface BatchCount {
+  batchNumber: string;
+  failures: number;
+  facilities: number;
+  per1000: number | null;
+}
+
+export function qualityRule(failures: FailureRow[], batches: BatchSignal[], t: Thresholds, counted?: BatchCount[]): Result {
   const lines = empty();
   const known = failures.filter((f): f is FailureRow & { batchNumber: string } => f.batchNumber !== null);
   const counts = new Map<string, number>();
   for (const f of known) counts.set(f.batchNumber, (counts.get(f.batchNumber) ?? 0) + 1);
+  for (const c of counted ?? []) counts.set(c.batchNumber, c.failures);
   const [top, topCount] = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [null, 0];
   const share = known.length ? topCount / known.length : 0;
   const onTop = known.filter((f) => f.batchNumber === top);
-  const spread = unique(onTop.map((f) => f.facilityId));
+  const inDatabase = counted?.find((c) => c.batchNumber === top);
+  const spread = inDatabase?.facilities ?? unique(onTop.map((f) => f.facilityId)).length;
   const alerted = batches.filter((b) => b.alert);
   const flagged = batches.filter((b) => b.inconsistent);
-  const units = batches.find((b) => b.batchNumber === top)?.unitsDispensed ?? null;
-  const rate = units ? `${num((topCount * 1000) / units)} failures per 1,000 units dispensed` : 'No rate: dispensing counts missing.';
+  const topBatch = batches.find((b) => b.batchNumber === top);
+  const units = topBatch?.unitsDispensed ?? null;
+  // No percentage or rate is built on fewer than min_results reports; counts are shown instead.
+  const small = known.length < t.min_results;
+  const rate = !units
+    ? 'No rate: dispensing counts missing.'
+    : small
+      ? `No rate: fewer than ${t.min_results} reports.`
+      : `${num(inDatabase?.per1000 ?? (topCount * 1000) / units)} failures per 1,000 units dispensed`;
+  const portion = small ? `${topCount} of ${known.length}` : pct(share);
   const metrics = {
+    small,
     known_batch: known.length,
     batches: counts.size,
     top_batch: top,
     top_batch_count: topCount,
     top_batch_share: share,
-    top_batch_facilities: spread.length,
+    top_batch_facilities: spread,
     rate,
   };
 
@@ -162,8 +204,8 @@ export function qualityRule(failures: FailureRow[], batches: BatchSignal[], t: T
   };
 
   const reasons: string[] = [];
-  if (top && share >= t.quality_top_share - EPS && spread.length >= 2) {
-    reasons.push(`${pct(share)} of failures with a known batch are on ${top}, at ${spread.length} facilities.`);
+  if (top && share >= t.quality_top_share - EPS && spread >= 2) {
+    reasons.push(`${portion} failures with a known batch are on ${top}, at ${spread} facilities.`);
   }
   if (alerted.length) reasons.push(`Batch ${alerted.map((b) => b.batchNumber).join(', ')} matches an alert.`);
   if (flagged.length) reasons.push(`Pack details of batch ${flagged.map((b) => b.batchNumber).join(', ')} are inconsistent.`);
@@ -173,7 +215,14 @@ export function qualityRule(failures: FailureRow[], batches: BatchSignal[], t: T
     return settle({ ...result, state: 'supported', reason: reasons.join(' '), facilities });
   }
   if (known.length >= 5 && counts.size >= 3 && share < t.quality_spread_share) {
-    const reason = `Failures are spread over ${counts.size} batches; the largest holds ${pct(share)}.`;
+    if (batches.every((b) => !b.unitsDispensed)) return { ...result, reason: 'No dispensing counts for the batch.' };
+    const reason = `Failures are spread over ${counts.size} batches; the largest holds ${portion}.`;
+    return settle({ ...result, state: 'weakened', reason });
+  }
+  // The same batch was used elsewhere without trouble.
+  const quiet = topBatch?.quietSites ?? 0;
+  if (known.length >= 3 && share >= t.quality_top_share - EPS && spread === 1 && quiet > 0) {
+    const reason = `Failures on ${top} are at one facility only; ${quiet} other(s) dispensed it and reported none.`;
     return settle({ ...result, state: 'weakened', reason });
   }
   return {

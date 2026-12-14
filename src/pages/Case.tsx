@@ -9,6 +9,8 @@ import { date, title } from '../lib/format.ts';
 import { loadIdentity } from '../lib/role.ts';
 import type { CaseData, Hypothesis, Line } from '../lib/types.ts';
 
+type Drafted = { text: string; evidence_ids: string[] };
+
 const button = 'rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50';
 
 function Lines({ heading, lines }: { heading: string; lines: Line[] }) {
@@ -57,7 +59,12 @@ function Metrics({ h }: { h: Hypothesis }) {
       : h.hypothesis === 'quality'
         ? [
             ['Failures with a batch', String(m.known_batch)],
-            ['Most common batch', m.top_batch ? `${String(m.top_batch)} (${pct(m.top_batch_share)})` : 'none'],
+            [
+              'Most common batch',
+              m.top_batch
+                ? `${String(m.top_batch)} (${m.small ? `${String(m.top_batch_count)} of ${String(m.known_batch)}` : pct(m.top_batch_share)})`
+                : 'none',
+            ],
             ['Rate', String(m.rate)],
           ]
         : [
@@ -77,12 +84,14 @@ function Metrics({ h }: { h: Hypothesis }) {
   );
 }
 
-function Summary({ caseId }: { caseId: string }) {
+function Summary({ caseId, onDraft }: { caseId: string; onDraft: (s: Drafted[]) => void }) {
   const [state, setState] = useState<{ busy?: boolean; error?: string; sentences?: { text: string; evidence_ids: string[] }[]; dropped?: number }>({});
   async function draft() {
     setState({ busy: true });
     try {
-      setState(await api(`/api/cases/${caseId}/summary`, { method: 'POST', body: '{}' }));
+      const out = await api<{ sentences: Drafted[]; dropped: number }>(`/api/cases/${caseId}/summary`, { method: 'POST', body: '{}' });
+      setState(out);
+      onDraft(out.sentences);
     } catch (e) {
       setState({ error: e instanceof Error ? e.message : 'Could not draft the summary.' });
     }
@@ -122,6 +131,7 @@ function Summary({ caseId }: { caseId: string }) {
 
 export default function Case() {
   const { id } = useParams();
+  const [drafted, setDrafted] = useState<Drafted[]>([]);
   const { data, error, loading, reload } = useFetch<CaseData>(`/api/cases/${id}`);
   const [params, setParams] = useSearchParams();
   const [rerunning, setRerunning] = useState(false);
@@ -153,7 +163,12 @@ export default function Case() {
         <Page title={c.product} intro={`Differential desk · ${date(c.window_start)} to ${date(c.window_end)} · ${c.owner} · ${title(c.status)}`}>
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
             {c.is_synthetic && <SyntheticTag />}
-            <span>{data.facilities.map((f) => f.name).join(' · ')}</span>
+            <details>
+              <summary className="cursor-pointer">
+                {data.facilities.length} {data.facilities.length === 1 ? 'facility' : 'facilities'}
+              </summary>
+              <span>{data.facilities.map((f) => f.name).join(' · ')}</span>
+            </details>
           </div>
 
           <div role="tablist" className="flex gap-2 border-b border-slate-200">
@@ -166,7 +181,7 @@ export default function Case() {
                 onClick={() => setParams(t === 'loop' ? { tab: 'loop' } : {}, { replace: true })}
                 className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === t ? 'border-teal-700 text-teal-700' : 'border-transparent text-slate-600'}`}
               >
-                {t === 'desk' ? 'Evidence' : `Close the loop (${data.blockers.length} to go)`}
+                {t === 'desk' ? 'Evidence' : `Close the loop${data.actions.length ? ` (${data.blockers.length} to go)` : ''}`}
               </button>
             ))}
             {loading && <Loading label="Refreshing" />}
@@ -181,7 +196,7 @@ export default function Case() {
                 <p className="mt-1 text-lg font-medium">{data.nextTest}</p>
               </section>
 
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid items-start gap-4 lg:grid-cols-3">
                 {!c.is_antibiotic && (
                   <section className="rounded-lg border border-dashed border-slate-300 p-4">
                     <h3 className="font-semibold">Resistance</h3>
@@ -195,7 +210,6 @@ export default function Case() {
                       <StateChip state={h.state} />
                     </div>
                     <p className="text-sm">{h.reason}</p>
-                    <Metrics h={h} />
                     {h.hypothesis === 'quality' &&
                       data.batches
                         .filter((b) => b.batch_number === h.metrics.top_batch)
@@ -204,9 +218,15 @@ export default function Case() {
                             Open the passport for {b.batch_number}
                           </Link>
                         ))}
-                    <Lines heading="Evidence for" lines={h.metrics.lines.for} />
-                    <Lines heading="Against" lines={h.metrics.lines.against} />
-                    <Lines heading="Missing" lines={h.metrics.lines.missing} />
+                    <details open={h.state === 'supported' || h.state === 'cannot_separate'}>
+                      <summary className="cursor-pointer text-sm font-medium text-teal-800">Numbers and evidence</summary>
+                      <div className="mt-2 space-y-3">
+                        <Metrics h={h} />
+                        <Lines heading="Evidence for" lines={h.metrics.lines.for} />
+                        <Lines heading="Against" lines={h.metrics.lines.against} />
+                        <Lines heading="Missing" lines={h.metrics.lines.missing} />
+                      </div>
+                    </details>
                   </section>
                 ))}
               </div>
@@ -226,7 +246,7 @@ export default function Case() {
                 )}
               </section>
 
-              <Summary caseId={c.id} />
+              <Summary caseId={c.id} onDraft={setDrafted} />
 
               <section>
                 <h2 className="font-semibold">Evidence records ({data.evidence.length})</h2>
@@ -253,7 +273,7 @@ export default function Case() {
           )}
         </Page>
       </div>
-      <Report data={data} />
+      <Report data={data} summary={drafted} />
     </>
   );
 }

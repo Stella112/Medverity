@@ -40,6 +40,17 @@ describe.runIf(base)('closing the loop', () => {
   }, 120_000);
 
   it('refuses to close, then closes once everything is documented', async () => {
+    const before = (await inv<Detail & { batches: { id: string; batch_number: string }[]; people: { id: string }[] }>(`/api/cases/${caseId}`)).data;
+    const sent = await inv<{ followups: number }>(`/api/cases/${caseId}/actions`, {
+      type: 'recall',
+      batchId: before.batches.find((b) => b.batch_number === 'DEMO-A123')!.id,
+      ownerId: before.people[0]!.id,
+      dueDate: '2026-12-31',
+      note: null,
+    });
+    // Twelve patients to review, two of them also waiting for a lab result.
+    expect(sent.data.followups).toBe(14);
+
     const refused = await inv<{ error: string }>(`/api/cases/${caseId}/close`, {});
     expect(refused.status).toBe(409);
     expect(refused.data.error).toContain('has not acknowledged');
@@ -75,7 +86,7 @@ describe.runIf(base)('closing the loop', () => {
 
   it('sends a recall once, and only with a batch', async () => {
     const queue = await inv<{ cases: { id: string; product: string }[] }>('/api/queue');
-    const other = queue.data.cases.find((c) => c.product === 'Ciprofen-D 500')!.id;
+    const other = queue.data.cases.find((c) => c.product === 'Artemax-D')!.id;
     const detail = await inv<{ batches: { id: string; batch_number: string }[]; people: { id: string }[] }>(`/api/cases/${other}`);
     const body = {
       type: 'recall',

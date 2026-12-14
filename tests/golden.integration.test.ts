@@ -17,7 +17,7 @@ describe.runIf(base)('golden cases', () => {
     const a = await byProduct('Amoxiclav-D 625');
     expect(a.states).toEqual({ resistance: 'weakened', quality: 'supported', storage: 'weakened' });
     expect(a.nextTest).toBe('Send samples of batch DEMO-A123 for assay and dissolution testing.');
-    expect((await byProduct('Ciprofen-D 500')).states).toEqual({ resistance: 'supported', quality: 'weakened', storage: 'weakened' });
+    expect((await byProduct('Artemax-D')).states).toEqual({ resistance: 'supported', quality: 'weakened', storage: 'weakened' });
     // Vaccine: resistance does not apply.
     expect((await byProduct('HepB-D vaccine')).states).toEqual({ quality: 'open', storage: 'supported' });
   }, 120_000);

@@ -12,6 +12,7 @@ interface Data {
     mfg_date: string | null;
     expiry_date: string | null;
     registration_number: string | null;
+    manufacturer: string | null;
     expiry_not_after_mfg: boolean;
     registration_bad: boolean;
     confirmed_inconsistency: boolean;
@@ -87,6 +88,10 @@ export default function Batch() {
       <section className={box}>
         <h2 className="font-semibold">Pack checks</h2>
         <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-slate-500">Manufacturer</dt>
+            <dd>{b.manufacturer ?? 'unknown'}</dd>
+          </div>
           <div>
             <dt className="text-slate-500">Manufactured</dt>
             <dd>{date(b.mfg_date)}</dd>

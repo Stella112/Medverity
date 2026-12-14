@@ -105,7 +105,7 @@ export default function Intake() {
   const [skipped, setSkipped] = useState<number[]>([]);
   const [facility, setFacility] = useState('');
   const [preview, setPreview] = useState<string>();
-  const [done, setDone] = useState<{ saved: number; batchId: string | null }>();
+  const [done, setDone] = useState<{ saved: number; batchId: string | null; excursions?: number | null }>();
 
   const info = KINDS.find((k) => k.id === kind)!;
   const allowed = identity.role === info.role;
@@ -240,6 +240,13 @@ export default function Intake() {
       {done && (
         <div role="status" className="rounded-lg border border-teal-600 bg-teal-50 p-4">
           <p className="font-medium">Confirmed. {done.saved.toLocaleString('en-GB')} new record(s) saved.</p>
+          {done.excursions != null && (
+            <p className="text-sm">
+              {done.excursions === 0
+                ? 'No reading is outside the limits of a medicine held at this site.'
+                : `Excursion detected: ${done.excursions} reading(s) outside the limits of a medicine held at this site.`}
+            </p>
+          )}
           {done.batchId && (
             <Link className="text-teal-700 underline" to={`/batch/${done.batchId}`}>
               Open the batch passport

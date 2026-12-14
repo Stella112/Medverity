@@ -47,7 +47,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 export function SyntheticTag() {
   return (
-    <span className="inline-block rounded border border-slate-300 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+    <span className="inline-block whitespace-nowrap text-[11px] font-medium text-slate-500">
       Synthetic demo data
     </span>
   );

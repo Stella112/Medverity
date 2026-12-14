@@ -64,3 +64,18 @@ Credits: 2 production deploys (30) plus a few AI calls.
 ## Phase 6: tour, about, reset, README
 - Built: 10-step tour, About and limits, two-press reset, README.
 - Verified: all 37 tests on the live site; all 10 tour steps in a browser (local); 375 px width has no sideways page scroll on the screens checked; no console errors on live screens checked; PageSpeed (Lighthouse) accessibility on mobile: queue 100, desk 97.
+
+## After Phase 6: tour fix and the full product description (14 Dec 2026), NOT DEPLOYED
+Asked for by the product owner: "build exactly what my description says". This goes beyond the brief (reporter sign-in and closed-case feed were out of scope there).
+
+Built: tour buttons moved clear of the Netlify badge; failure report screen and investigator approval; reporter request, approval and one-time link; closed-case public feed; recall builds the patient list from dispensing records and adds lab-result chase tasks; unaccepted handovers on top of the queue, marked overdue; cases ordered by signal then age; counts instead of percentages and rates below 30 reports; two "weakened" conditions; public check no longer fills the batch number; manufacturer on the passport; evidence report carries the AI summary and evidence records; excursion notice after confirming temperatures; migration 000007.
+
+Verified locally: 44 tests across the unit and end-to-end files (one assertion was relaxed because `netlify dev` turns 403 into 404, then that file was re-run: 4 passed); the three demo cases give the same states as before; public check, report form and reporter sign-in clicked through in the browser; tour bar clear of a stand-in badge at 375 to 1536 px.
+
+Not verified: none of this is on the live site; AI reading of a new image (local runs use stored sample readings); printed report layout.
+
+Then, same day: side menu and simpler queue and case screens; migration 000008 (expiry after manufacture is a database constraint, with impossible pack dates kept on the batch flag; Fisher exact test as a database function; six facilities; case A's recall unsent so the tour sends it; one overdue acknowledgement, on the vaccine case); tour follows the 60-second path; NAFDAC Public Alert 35/2025 loaded from the official page.
+
+Then: welcome page and a visual style shared with the owner's CareEcho app; migration 20261214230000 (three medicines, with case B now the antimalarial; batch failure counts and rates from a database view); long AI input is split; "Email the link" for reporter sign-in.
+
+Differences from the description that remain: the rules that turn numbers into states are fixed code, fed by SQL queries; there is no email service, so the investigator sends the sign-in link from their own mail; the antimalarial susceptibility results are invented like all demo data and do not reflect how malaria resistance is measured in practice.

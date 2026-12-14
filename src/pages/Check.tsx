@@ -14,6 +14,7 @@ interface Data {
   result?: 'on_alert' | 'details_wrong' | 'not_listed';
   alerts?: { finding: string; publish_date: string; source_url: string; is_synthetic: boolean }[];
   issues?: string[];
+  reports?: number;
 }
 
 const input = 'w-full rounded-md border border-slate-300 bg-white px-2 py-2';
@@ -37,7 +38,7 @@ export default function Check() {
   const query = new URLSearchParams(Object.entries(asked).filter(([, v]) => v)).toString();
   const { data, error, loading, reload } = useFetch<Data>(`/api/check${query ? `?${query}` : ''}`);
   const [form, setForm] = useState(asked);
-  const [reading, setReading] = useState<{ busy?: boolean; error?: string; note?: string }>({});
+  const [reading, setReading] = useState<{ busy?: boolean; error?: string; note?: string; batch?: string | null }>({});
   const [copied, setCopied] = useState<string>();
 
   async function read(file: Blob, isSample: boolean) {
@@ -51,13 +52,13 @@ export default function Check() {
       const r = out.reading;
       setForm({
         p: r.product_name ?? '',
-        b: r.batch_number ?? '',
+        b: '',
         m: day(r.mfg_date),
         e: day(r.expiry_date),
         r: r.registration_number ?? '',
       });
       const from = out.source === 'preextracted' ? ' (pre-extracted sample result)' : '';
-      setReading({ note: `Read by ${out.model}${from}. Check every field against the pack, then press Check.` });
+      setReading({ note: `Read by ${out.model}${from}. Type the batch number, check every field against the pack, then press Check.`, batch: r.batch_number });
     } catch (e) {
       setReading({ error: e instanceof Error ? e.message : 'The photo could not be read.' });
     }
@@ -98,7 +99,8 @@ export default function Check() {
 
   return (
     <Page title="Public batch check" intro="Is this batch on an alert we hold? No sign-up.">
-      <SyntheticTag />
+      {/* A real regulator alert must not sit under the demo label. */}
+      {!data?.alerts?.some((a) => !a.is_synthetic) && <SyntheticTag />}
       <form onSubmit={submit} className="space-y-3 rounded-lg border border-slate-200 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <label className={`${button} cursor-pointer focus-within:outline-2`}>
@@ -113,6 +115,14 @@ export default function Check() {
         {reading.note && (
           <p role="status" className="text-sm text-teal-800">
             {reading.note}
+          </p>
+        )}
+        {reading.batch && !form.b && (
+          <p className="text-sm">
+            The reader saw batch <strong className="font-mono">{reading.batch}</strong>.{' '}
+            <button type="button" className="text-teal-800 underline" onClick={() => setForm({ ...form, b: reading.batch! })}>
+              It matches my pack, use it
+            </button>
           </p>
         )}
         {reading.error && <ErrorState message={reading.error} />}
@@ -175,6 +185,11 @@ export default function Check() {
             </ul>
           )}
           {data.result === 'details_wrong' && <p className="mt-2 text-sm">Show the pack to a pharmacist. {DISCLAIMER}</p>}
+          {!!data.reports && (
+            <p className="mt-2 text-sm">
+              {data.reports} report(s) on this batch were approved for publication. They are not a regulator finding.
+            </p>
+          )}
           <button type="button" className={`${button} mt-3 bg-white`} onClick={() => void copy()}>
             Copy link to this result
           </button>

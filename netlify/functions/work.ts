@@ -1,6 +1,7 @@
 // Patient follow-up tasks and shift handover.
 import { z } from 'zod';
 import { actor, db, handle, HttpError, json, requireRole } from '../lib/http.ts';
+import { ITEM } from '../lib/items.ts';
 
 const q = async <T>(text: string, values: unknown[] = []) => (await db().pool.query(text, values)).rows as T[];
 
@@ -12,17 +13,6 @@ async function me(req: Request) {
   if (!p) throw new HttpError(401, 'Unknown demo user.');
   return { ...who, id: p.id };
 }
-
-/** Readable names for the three kinds of handed-over item. */
-const ITEM = `
-  select 'case' as item_type, c.id as item_id, 'Case: ' || p.name as label, c.is_synthetic
-    from cases c join products p on p.id = c.product_id
-  union all
-  select 'action', a.id, initcap(a.type) || ' for ' || p.name || ', due ' || to_char(a.due_date, 'DD Mon YYYY'), a.is_synthetic
-    from actions a join cases c on c.id = a.case_id join products p on p.id = c.product_id
-  union all
-  select 'followup_task', t.id, 'Review ' || t.patient_code || ' at ' || f.name || ', due ' || to_char(t.due_date, 'DD Mon YYYY'), t.is_synthetic
-    from followup_tasks t join facilities f on f.id = t.facility_id`;
 
 async function followups(req: Request) {
   const who = await me(req);

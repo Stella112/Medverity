@@ -28,10 +28,11 @@ export default function About() {
 
       <h2 className={h2}>Limits</h2>
       <ul className={list}>
-        <li>All facilities, people, products, batches, results and alerts here are synthetic.</li>
+        <li>All facilities, people, products, batches and results here are synthetic. Alerts marked as demo alerts are invented; the NAFDAC alert is real and links to its source.</li>
         <li>This is a demo, not a medical device. Do not use it to make decisions about real medicines or patients.</li>
         <li>The rules are screening rules with adjustable thresholds. They have not been clinically validated.</li>
-        <li>Anyone can pick any demo role. A real deployment needs sign-in and access control.</li>
+        <li>Anyone can pick any demo role. Reporter links show how sign-in would work; a real deployment needs full access control.</li>
+        <li>Real use would need patient consent, data-sharing agreements and a link to each hospital's record system.</li>
         <li>AI calls are capped per visitor and per day. Past the cap, only stored sample readings are available.</li>
         <li>A batch that is on no alert here may still have problems.</li>
       </ul>

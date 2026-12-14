@@ -3,6 +3,8 @@ import { nextTest, type Summary } from '../../src/engine/rules.ts';
 import { visitorOf } from '../lib/ai.ts';
 import { ensureStates, rerunCase } from '../lib/engine.ts';
 import { actor, db, handle, HttpError, json, requireRole } from '../lib/http.ts';
+import { ITEM } from '../lib/items.ts';
+import { publishCase } from '../lib/publish.ts';
 import { draftSummary } from '../lib/summary.ts';
 import { getSettings } from '../lib/settings.ts';
 
@@ -31,9 +33,14 @@ async function queue(req: Request) {
     q(`select c.id, c.status, c.created_at, (current_date - c.created_at::date) as age_days,
               p.name as product, o.name as owner, c.is_synthetic,
               (select json_agg(json_build_object('hypothesis', h.hypothesis, 'state', h.state) order by h.hypothesis)
-                 from hypothesis_states h where h.case_id = c.id) as states
+                 from hypothesis_states h where h.case_id = c.id) as states,
+              (select count(*)::int from case_reports cr join reports r on r.id = cr.report_id
+                where cr.case_id = c.id and r.type = 'treatment_failure') as failures
          from cases c join products p on p.id = c.product_id join people o on o.id = c.owner_id
-        where c.status <> 'closed' order by c.created_at`),
+        where c.status <> 'closed'
+        order by exists (select 1 from hypothesis_states h
+                          where h.case_id = c.id and h.state in ('supported','cannot_separate')) desc,
+                 (select count(*) from case_reports cr where cr.case_id = c.id) desc, c.created_at`),
     q(`select a.case_id, f.name as facility, b.batch_number, to_char(a.due_date, 'YYYY-MM-DD') as due_date, a.is_synthetic
          from actions a
          join batches b on b.id = a.batch_id
@@ -44,9 +51,12 @@ async function queue(req: Request) {
         order by a.due_date, f.name`),
     q(`select id, patient_code, to_char(due_date, 'YYYY-MM-DD') as due_date, is_synthetic
          from followup_tasks where owner_id = $1 and status <> 'done' order by due_date, patient_code`, [me]),
-    q(`select h.id, h.item_type, p.name as from_name, h.is_synthetic
-         from handovers h join people p on p.id = h.from_id
-        where h.to_id = $1 and h.status = 'pending' order by h.created_at`, [me]),
+    // Every unaccepted item, whoever it is waiting for, so nothing is lost between shifts.
+    q(`select h.id, i.label, f.name as from_name, t.name as to_name, (h.to_id = $1) as mine, h.is_synthetic
+         from handovers h
+         join (${ITEM}) i on i.item_type = h.item_type and i.item_id = h.item_id
+         join people f on f.id = h.from_id join people t on t.id = h.to_id
+        where h.status = 'pending' order by (h.to_id = $1) desc, h.created_at, i.label`, [me]),
     q(`select id, kind, created_at, is_synthetic from evidence e
         where confirmed_at is null
           and not exists (select 1 from evidence c where c.image_hash = e.image_hash and c.kind = e.kind and c.confirmed_at is not null)
@@ -59,7 +69,7 @@ async function queue(req: Request) {
 async function detail(caseId: string) {
   await ensureStates();
   const [c] = await q<{ id: string; product: string; is_antibiotic: boolean; status: string }>(
-    `select c.id, c.status, c.owner_id, o.name as owner, p.name as product, p.id as product_id, p.is_antibiotic,
+    `select c.id, c.status, c.public_note, c.owner_id, o.name as owner, p.name as product, p.id as product_id, p.is_antibiotic,
             to_char(c.window_start, 'YYYY-MM-DD') as window_start, to_char(c.window_end, 'YYYY-MM-DD') as window_end, c.is_synthetic
        from cases c join products p on p.id = c.product_id join people o on o.id = c.owner_id where c.id = $1`,
     [caseId],
@@ -170,9 +180,20 @@ async function close(req: Request, caseId: string) {
   return json({ ok: true });
 }
 
+/** Public: investigator-published outcomes, in fixed wording. */
+async function closedFeed() {
+  const cases = await q(
+    `select p.name as product, c.public_note as note, to_char(c.published_at, 'YYYY-MM-DD') as published, c.is_synthetic
+       from cases c join products p on p.id = c.product_id
+      where c.status = 'closed' and c.published_at is not null order by c.published_at desc limit 30`,
+  );
+  return json({ cases });
+}
+
 export default handle(async (req) => {
   const [, , root, caseId, action] = new URL(req.url).pathname.split('/');
   if (root === 'queue' && req.method === 'GET') return queue(req);
+  if (root === 'closed' && req.method === 'GET') return closedFeed();
   if (root !== 'cases' || !z.guid().safeParse(caseId).success) throw new HttpError(404, 'Not found.');
   const id = caseId as string;
   if (!action && req.method === 'GET') return detail(id);
@@ -190,7 +211,11 @@ export default handle(async (req) => {
   if (action === 'ack') return acknowledge(req, id);
   if (action === 'complete') return complete(req, id);
   if (action === 'close') return close(req, id);
+  if (action === 'publish') {
+    const who = requireRole(req, 'investigator');
+    return json({ note: await publishCase(id, who.user) });
+  }
   throw new HttpError(404, 'Not found.');
 });
 
-export const config = { path: ['/api/queue', '/api/cases/:id', '/api/cases/:id/:action'] };
+export const config = { path: ['/api/queue', '/api/closed', '/api/cases/:id', '/api/cases/:id/:action'] };

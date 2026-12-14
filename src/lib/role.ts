@@ -7,7 +7,12 @@ export const PEOPLE = [
 ] as const;
 
 export type Role = (typeof PEOPLE)[number]['role'];
-export interface Identity { role: Role; user: string }
+export interface Identity {
+  role: Role;
+  user: string;
+  /** Signed in through a reporter link rather than picked from the demo list. */
+  reporter?: boolean;
+}
 
 const KEY = 'medverity.identity';
 const DEFAULT: Identity = { role: 'investigator', user: 'Demo Investigator A' };
@@ -15,7 +20,9 @@ const DEFAULT: Identity = { role: 'investigator', user: 'Demo Investigator A' };
 export function loadIdentity(): Identity {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Identity | null;
-    const valid = saved && PEOPLE.some((p) => p.role === saved.role && (p.names as readonly string[]).includes(saved.user));
+    const listed = saved && PEOPLE.some((p) => p.role === saved.role && (p.names as readonly string[]).includes(saved.user));
+    const reporter = saved?.reporter && !!saved.user && (saved.role === 'pharmacist' || saved.role === 'clinician');
+    const valid = listed || reporter;
     return valid ? saved : DEFAULT;
   } catch {
     return DEFAULT;

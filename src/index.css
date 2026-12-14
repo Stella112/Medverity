@@ -1,5 +1,73 @@
 @import "tailwindcss";
 
+/* Look shared with CareEcho: soft blue ground, frosted rounded cards, pill buttons. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* The accent. Kept under the "teal" name so every screen follows it. */
+  --color-teal-50: #eef2fd;
+  --color-teal-100: #dfe6fb;
+  --color-teal-200: #c4d1f7;
+  --color-teal-600: #4262d4;
+  --color-teal-700: #3555c4;
+  --color-teal-800: #2948b5;
+
+  --color-slate-900: #17213d;
+  --color-slate-50: #edf2f7;
+
+  --radius-md: 999px;
+  --radius-lg: 1.25rem;
+}
+
 :root { color-scheme: light; }
-body { @apply bg-white text-slate-900 antialiased; }
+body {
+  @apply text-slate-900 antialiased;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'%3E%3Cpath fill='%23bcd3ee' fill-opacity='.22' d='M0 150 C240 80 480 220 720 160 S1200 90 1440 170 V320 H0 Z'/%3E%3Cpath fill='%23c9c6f2' fill-opacity='.18' d='M0 220 C260 160 520 280 800 220 S1220 180 1440 240 V320 H0 Z'/%3E%3C/svg%3E") bottom center / 100% 45vh no-repeat fixed,
+    radial-gradient(60rem 40rem at 8% -10%, #dbe7fb 0%, transparent 60%) fixed,
+    radial-gradient(50rem 36rem at 108% 25%, #e6e3fb 0%, transparent 60%) fixed,
+    #edf2f7;
+  min-height: 100vh;
+}
 :focus-visible { outline: 2px solid var(--color-teal-600); outline-offset: 2px; }
+
+@layer base {
+  main input, main select, main textarea { background-color: #fff; }
+}
+
+/* Cards. Unlayered on purpose, so they win over the plain border utilities. */
+.card,
+main :is(li, section, form, div, dl, figure).border.rounded-lg:not([class*="bg-"]):not([class*="border-dashed"]) {
+  background: rgb(255 255 255 / 0.74);
+  border: 1px solid rgb(255 255 255 / 0.95);
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 40px -26px rgb(41 72 181 / 0.35), 0 2px 6px -3px rgb(41 72 181 / 0.14);
+}
+.soft {
+  background: rgb(255 255 255 / 0.65);
+  box-shadow: 0 6px 18px -10px rgb(70 80 180 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+/* Primary buttons. */
+:is(button, a).bg-teal-700 {
+  background-image: linear-gradient(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 52%), linear-gradient(100deg, #5c7de2 0%, #4262d4 48%, #2948b5 100%);
+  box-shadow: 0 14px 30px -14px rgb(41 72 181 / 0.65), 0 2px 6px rgb(41 72 181 / 0.2);
+}
+
+.eyebrow {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #5d6a85;
+}
+.gradient-text {
+  background: linear-gradient(95deg, #2948b5 0%, #4262d4 48%, #1c7a88 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media print {
+  body { background: #fff; }
+}

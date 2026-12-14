@@ -26,6 +26,7 @@ export interface CaseData {
     owner: string;
     owner_id: string;
     status: string;
+    public_note: string | null;
     is_antibiotic: boolean;
     window_start: string;
     window_end: string;

@@ -5,6 +5,7 @@ import {
   resistanceRule,
   separate,
   storageRule,
+  type BatchCount,
   type BatchSignal,
   type FailureRow,
   type LabRow,
@@ -60,6 +61,18 @@ export async function runCase(pool: Pool, caseId: string): Promise<Result[]> {
 
     const results: Result[] = [];
 
+    const failures = await rows<FailureRow>(
+      client,
+      `select r.facility_id as "facilityId", b.batch_number as "batchNumber", r.evidence_id as "evidenceId",
+              r.organism_id as "organismId"
+         from case_reports cr
+         join reports r on r.id = cr.report_id
+         left join batches b on b.id = r.batch_id
+        where cr.case_id = $1 and r.status = 'confirmed' and r.type = 'treatment_failure' and r.evidence_id is not null
+        order by r.week, r.id`,
+      [caseId],
+    );
+
     if (c.is_antibiotic && c.antibiotic_id) {
       const lab = await rows<LabRow & { in_window: boolean }>(
         client,
@@ -71,19 +84,17 @@ export async function runCase(pool: Pool, caseId: string): Promise<Result[]> {
           order by l.iso_week, l.id`,
         [caseId, c.antibiotic_id, t.baseline_weeks],
       );
-      results.push(resistanceRule(lab.filter((r) => r.in_window), lab.filter((r) => !r.in_window), t));
+      const now = lab.filter((r) => r.in_window);
+      const before = lab.filter((r) => !r.in_window);
+      const notS = (list: LabRow[]) => list.filter((r) => r.result !== 'S').length;
+      const [test] = await rows<{ p: number }>(client, 'select fn_fisher_one_sided($1, $2, $3, $4) as p', [
+        notS(now),
+        now.length - notS(now),
+        notS(before),
+        before.length - notS(before),
+      ]);
+      results.push(resistanceRule(now, before, t, failures, test!.p));
     }
-
-    const failures = await rows<FailureRow>(
-      client,
-      `select r.facility_id as "facilityId", b.batch_number as "batchNumber", r.evidence_id as "evidenceId"
-         from case_reports cr
-         join reports r on r.id = cr.report_id
-         left join batches b on b.id = r.batch_id
-        where cr.case_id = $1 and r.status = 'confirmed' and r.type = 'treatment_failure' and r.evidence_id is not null
-        order by r.week, r.id`,
-      [caseId],
-    );
 
     const batches = await rows<BatchSignal>(
       client,
@@ -96,7 +107,11 @@ export async function runCase(pool: Pool, caseId: string): Promise<Result[]> {
                  join case_facilities cf on cf.case_id = $1 and cf.facility_id = d.facility_id
                 where d.batch_id = b.id) as "unitsDispensed",
               (select r.evidence_id from case_reports cr join reports r on r.id = cr.report_id
-                where cr.case_id = $1 and r.batch_id = b.id order by r.week, r.id limit 1) as "evidenceId"
+                where cr.case_id = $1 and r.batch_id = b.id order by r.week, r.id limit 1) as "evidenceId",
+              (select count(distinct d.facility_id)::int from dispensing_weeks d
+                where d.batch_id = b.id and not exists (
+                  select 1 from case_reports cr join reports r on r.id = cr.report_id
+                   where cr.case_id = $1 and r.batch_id = b.id and r.facility_id = d.facility_id)) as "quietSites"
          from case_batches x
          join batches b on b.id = x.id
          join v_batch_checks k on k.batch_id = b.id
@@ -104,7 +119,13 @@ export async function runCase(pool: Pool, caseId: string): Promise<Result[]> {
         order by b.batch_number`,
       [caseId],
     );
-    results.push(qualityRule(failures, batches, t));
+    const counted = await rows<BatchCount>(
+      client,
+      `select batch_number as "batchNumber", failures, facilities, per_1000 as "per1000"
+         from v_case_batch_failures where case_id = $1`,
+      [caseId],
+    );
+    results.push(qualityRule(failures, batches, t, counted));
 
     const sites = await rows<SiteStorage>(
       client,
