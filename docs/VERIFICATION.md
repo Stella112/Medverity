@@ -2,14 +2,14 @@
 
 15 December 2026, on the local app (`netlify dev`) unless it says live. 55 automated tests: unit tests for the rules and end-to-end tests against the API and database. The 11 tour steps were opened in a browser with no errors.
 
-**These changes are not on the live site until the next production deploy.** AI Gateway does not work from local development on the free plan, so local image reading uses stored results labelled as pre-extracted. Live reading with both models was last checked on an earlier deploy (see BUILD_LOG.md, phase 2).
+**Published to the live site on 15 December and checked there:** the 16 end-to-end tests passed; both AI models read a new image live; AI summaries returned for all three cases (some sentences are dropped by the checks, by design); the welcome page and queue loaded with no console errors. Demo data was reset afterwards. AI Gateway does not work from local development on the free plan, so local image reading uses stored results labelled as pre-extracted.
 
 ## Features
 
 | Feature | Status | How it was checked |
 |---|---|---|
 | Morning queue | Works | Tests, browser |
-| AI evidence reading and two-model comparison | Works on a deployed site | Checked live earlier; stored samples and a failed reading locally |
+| AI evidence reading and two-model comparison | Works on a deployed site | New image read live by both models; a failed reading tested locally |
 | Human confirmation | Works | Tests: nothing is used before Confirm; one confirmation only |
 | Batch passport | Works | Browser |
 | Resistance, quality and storage rules | Works | Unit tests for each boundary; three seeded cases |

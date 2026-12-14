@@ -90,9 +90,10 @@ Medverity is a demonstration and a workflow support tool. It is not a medical de
 
 ## Final checklist
 
-- [ ] `netlify login`, then deploy to production before 08:59 Lagos
-- [ ] Open the live site, read one sample image, run the tour, then reset the demo
+- [x] Deployed to production
+- [x] Live tests passed, both models read a new image, demo reset
+- [ ] Click through the tour on the live site once, then press "Reset demo data"
 - [ ] Open the NAFDAC alert and check the batch numbers 360M, 4290M and 4231M
-- [ ] Optional: set `ADMIN_PASSCODE` in the Netlify environment variables, before the deploy
+- [ ] Optional: set `ADMIN_PASSCODE` in the Netlify environment variables (it takes effect only after another deploy, before the deadline)
 - [ ] Submit the form, with your team slug, name and email
 - [ ] No production deploys after the deadline until winners are announced
