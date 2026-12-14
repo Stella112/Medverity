@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes } from 'react-router-dom';
-import { PEOPLE, loadIdentity, saveIdentity, type Identity } from './lib/role.ts';
+import { IDENTITY_EVENT, PEOPLE, loadIdentity, switchIdentity, type Identity } from './lib/role.ts';
+import Intake from './pages/Intake.tsx';
 import { Empty, Page } from './components/ui.tsx';
 
 const NAV = [
@@ -47,6 +48,11 @@ function RoleSwitcher({ identity, onChange }: { identity: Identity; onChange: (n
 
 export default function App() {
   const [identity, setIdentity] = useState(loadIdentity);
+  useEffect(() => {
+    const sync = () => setIdentity(loadIdentity());
+    window.addEventListener(IDENTITY_EVENT, sync);
+    return () => window.removeEventListener(IDENTITY_EVENT, sync);
+  }, []);
   const nav = identity.role === 'investigator' ? [...NAV, { to: '/settings', label: 'Settings' }] : NAV;
 
   return (
@@ -56,13 +62,7 @@ export default function App() {
           <Link to="/" className="text-lg font-semibold text-teal-700">
             Medverity
           </Link>
-          <RoleSwitcher
-            identity={identity}
-            onChange={(next) => {
-              saveIdentity(next);
-              setIdentity(next);
-            }}
-          />
+          <RoleSwitcher identity={identity} onChange={switchIdentity} />
         </div>
         <nav aria-label="Main" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
           {nav.map((item) => (
@@ -83,7 +83,7 @@ export default function App() {
       <main key={identity.user} className="mx-auto max-w-6xl px-4 py-8">
         <Routes>
           <Route path="/" element={<Placeholder title="Morning queue" />} />
-          <Route path="/intake" element={<Placeholder title="Evidence intake" />} />
+          <Route path="/intake" element={<Intake />} />
           <Route path="/batch/:id" element={<Placeholder title="Batch passport" />} />
           <Route path="/case/:id" element={<Placeholder title="Differential desk" />} />
           <Route path="/followup" element={<Placeholder title="Patient follow-up" />} />

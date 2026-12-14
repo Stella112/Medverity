@@ -1,4 +1,5 @@
 import { getDatabase } from '@netlify/database';
+import { ZodError } from 'zod';
 
 export const ROLES = ['lab', 'pharmacist', 'storage', 'investigator', 'clinician'] as const;
 export type Role = (typeof ROLES)[number];
@@ -43,6 +44,7 @@ export function handle(fn: (req: Request) => Promise<Response>) {
       return await fn(req);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      if (error instanceof ZodError) return json({ error: 'Some fields are missing or invalid. Check the form.' }, 400);
       console.error(error);
       return json({ error: 'Something went wrong on the server.' }, 500);
     }

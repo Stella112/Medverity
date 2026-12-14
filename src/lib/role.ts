@@ -34,3 +34,10 @@ export function visitorId(): string {
   }
   return id;
 }
+
+export const IDENTITY_EVENT = 'medverity:identity';
+
+export function switchIdentity(identity: Identity) {
+  saveIdentity(identity);
+  window.dispatchEvent(new Event(IDENTITY_EVENT));
+}

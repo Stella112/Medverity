@@ -26,3 +26,22 @@ Not verified: the triggers were exercised on the local database, not by writing 
 Decisions: added an `ai_usage` table (needed for the daily caps); seed lives in `fn_seed_demo()` so the demo can be reset; no continuous deployment from GitHub, because each push would cost a production deploy.
 
 Credits: 1 production deploy (15).
+
+## Phase 2: Evidence intake - PASSED (one item not seen live)
+Vision spike on a deployed (draft) site, through AI Gateway, using the sample pack image: `claude-sonnet-5-5` OK (2.7 s), `gemini-3.8-flash` OK (3.8 s), `claude-haiku-4-5` OK (3.9 s), all fields correct. Temporary function deleted.
+
+Built: `/api/intake/{refs,read,confirm}`, zod schemas, structured JSON output from both vendors, `ai_cache`, per-visitor and global daily caps, one retry on 429, name matching (exact/alias in SQL, then one model from the list or null), field agreement, intake screen, logger CSV parsed by code, three synthetic sample images and a sample CSV.
+
+Verified on the live site:
+- `node scripts/check-live-intake.mjs` -> first read `claude-sonnet-5-5:live gemini-3.8-flash:live`, second read `:cache :cache`; lab 23/24 fields agree (the smudged result was returned as null by both), pack 7/7, chart 18/18.
+- Function log -> `ai_cache hit: ... - no gateway call`.
+- `APP_URL=<live> npx vitest run tests` -> passed: nothing reaches `storage_readings` before Confirm; Confirm writes one row; the same record cannot be confirmed twice.
+- Wrong role on confirm -> 403 "This needs the storage role."
+
+Verified locally in the browser: lab sample -> agreeing fields pre-filled, smudged result left empty and flagged, Confirm saved 6 results, no console errors.
+
+Not verified: a true disagreement between the two models has not occurred live; the side-by-side logic is covered by a unit test. Browser downscaling of a large user photo has not been exercised.
+
+Notes: sample readings stored as fallback were captured from real gateway calls and are used only when a live call is not possible. The live test left one test temperature reading dated about 400 days ago; a demo reset removes it. `netlify dev` turns a function's 403 into a 404 (local only). Structured output is used instead of forced tool use, which these Claude models reject.
+
+Credits: 2 production deploys (30) plus a few AI calls.
