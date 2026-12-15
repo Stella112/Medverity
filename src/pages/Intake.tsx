@@ -272,7 +272,7 @@ export default function Intake() {
               </li>
             ))}
           </ul>
-          {preview && <img src={preview} alt="The record being checked" className="max-h-96 rounded-md border border-slate-200" />}
+          {preview && <img src={preview} alt="The record being checked" className="max-h-96 rounded-lg border border-slate-200" />}
 
           {result.kind === 'pack_photo' ? (
             <div className="grid gap-4 sm:grid-cols-2">
